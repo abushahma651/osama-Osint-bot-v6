@@ -160,6 +160,7 @@ def delete_message_later(chat_id, message_id, delay=60):
     try: bot.delete_message(chat_id, message_id)
     except: pass
 
+
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
     bot.reply_to(message, f"<pre>👑 OWNER CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
@@ -419,8 +420,7 @@ def process_api_request(message, query_type, apis):
     if query in PROTECTED_NUMBERS:
         return bot.reply_to(message, "<pre>🚫 ERROR: PROTECTED IDENTITY.\nAccess Denied.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
         
-    # UPDATED: Loading Animation Text
-    msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING {query_type}:\n{LINE}\nTARGET: {query}\n<code>[⚡] INITIALIZING...\n[■] CONNECTING TO API...\n[■■] FETCHING RECORDS...</code></pre>", parse_mode='HTML')
+    msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING {query_type}:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
     
     if user_id not in SEARCH_HISTORY: SEARCH_HISTORY[user_id] = []
     SEARCH_HISTORY[user_id].append(f"{query_type} : {query}")
@@ -434,7 +434,8 @@ def process_api_request(message, query_type, apis):
 
         try:
             url = api["url"].format(query)
-            res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=60)
+            # TIMEOUT 60 se 15 kar diya hai
+            res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=15)
             
             if res.status_code == 200:
                 try:
@@ -472,7 +473,9 @@ def process_api_request(message, query_type, apis):
                         all_api_data.append(f"--- {api['name']} ---\n{str(data)[:2000]}")
                         found_any = True
                         
-        except Exception: pass
+        except Exception as e: 
+            print(f"API ERROR ({api['name']}): {e}")
+            pass
             
     if found_any:
         if user_id != YOUR_CHAT_ID: USER_DATA[user_id]["credits"] -= 1
@@ -531,3 +534,6 @@ if __name__ == "__main__":
     while True:
         try: bot.polling(none_stop=True, timeout=60)
         except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
+
+
+
