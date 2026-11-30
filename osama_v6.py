@@ -39,7 +39,6 @@ ALLOWED_USERS = [
 ]
 
 # --- APIS ---
-# NAYI API YAHAN ADD KAR DI GAYI HAI
 MOBILE_APIS = [
     {"name": "DARK_NET (Mobile)", "url": "https://api.darknetwork.site/index.php?api=hi_tek&key=key_DarkApiX444&search={}"},
     {"name": "SOCIALXHUB (Mobile)", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"},
@@ -160,7 +159,6 @@ def delete_message_later(chat_id, message_id, delay=60):
     time.sleep(delay)
     try: bot.delete_message(chat_id, message_id)
     except: pass
-
 
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
@@ -346,9 +344,6 @@ def process_redeem(msg):
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
 
-
-
-
 @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
@@ -424,7 +419,8 @@ def process_api_request(message, query_type, apis):
     if query in PROTECTED_NUMBERS:
         return bot.reply_to(message, "<pre>🚫 ERROR: PROTECTED IDENTITY.\nAccess Denied.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
         
-    msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING {query_type}:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
+    # UPDATED: Loading Animation Text
+    msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING {query_type}:\n{LINE}\nTARGET: {query}\n<code>[⚡] INITIALIZING...\n[■] CONNECTING TO API...\n[■■] FETCHING RECORDS...</code></pre>", parse_mode='HTML')
     
     if user_id not in SEARCH_HISTORY: SEARCH_HISTORY[user_id] = []
     SEARCH_HISTORY[user_id].append(f"{query_type} : {query}")
@@ -446,7 +442,6 @@ def process_api_request(message, query_type, apis):
                 except Exception:
                     data = res.text
                 
-                # NAYA LOGIC: Check if the response is JSON or plain text
                 if isinstance(data, dict) or isinstance(data, list):
                     if query_type == "VEHICLE_CHALLAN":
                         if len(str(data)) > 10:
@@ -473,7 +468,6 @@ def process_api_request(message, query_type, apis):
                             all_api_data.append(f"--- {api['name']} ---\n{clean_json[:1500]}")
                             found_any = True
                 else:
-                    # Agar API text/HTML bhej rahi hai (jaise CYBERKING)
                     if len(str(data)) > 20 and "error" not in str(data).lower():
                         all_api_data.append(f"--- {api['name']} ---\n{str(data)[:2000]}")
                         found_any = True
