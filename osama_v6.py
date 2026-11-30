@@ -21,7 +21,6 @@ PROTECTED_NUMBERS = ["9621303160", "7991536322", "8604302624", "6204473620"]
 
 BOT_STATUS = {"maintenance": False}
 
-# NAYA: Ab individual buttons ka status track hoga
 API_STATUS = {
     "MOBILE": True, 
     "AADHAAR": True, 
@@ -40,9 +39,11 @@ ALLOWED_USERS = [
 ]
 
 # --- APIS ---
+# NAYI API YAHAN ADD KAR DI GAYI HAI
 MOBILE_APIS = [
     {"name": "DARK_NET (Mobile)", "url": "https://api.darknetwork.site/index.php?api=hi_tek&key=key_DarkApiX444&search={}"},
-    {"name": "SOCIALXHUB (Mobile)", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"}
+    {"name": "SOCIALXHUB (Mobile)", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"},
+    {"name": "CYBERKING (Mobile)", "url": "https://cyberking.great-site.net/Api.php?api=number&key=Sameerbhai&q={}"}
 ]
 
 AADHAAR_APIS = [
@@ -71,14 +72,19 @@ VOTER_APIS = [
     {"name": "ALLPRINTHUB (Voter)", "url": "https://api.allprinthub.in/api?=voter_info_x&key=153f4492d&ronak_api={}"}
 ]
 
-BTN_NUM = "✅ [LIVE] 📱 NUM LOOKUP"
-BTN_AADHAAR = "✅ [LIVE] 🆔 AADHAAR INFO"
-BTN_VEHICLE_INFO = "✅ [LIVE] 🚗 VEHICLE INFO"
-BTN_VEHICLE_CHALLAN = "✅ [LIVE] 🚨 VEHICLE CHALLAN"
-BTN_RATION = "✅ [LIVE] 👥 RATION FAMILY"
-BTN_FAMILY = "✅ [LIVE] 👨‍👩‍👧 AADHAAR FAMILY"
-BTN_GST = "✅ [LIVE] 🏢 GST INFO"
-BTN_VOTER = "✅ [LIVE] 🗳️ VOTER INFO"
+def get_btn_name(key, base_text):
+    status = "✅ [LIVE]" if API_STATUS.get(key, True) else "🔴 [OFF]"
+    return f"{status} {base_text}"
+
+BTN_NUM = "MOBILE_LOOKUP"
+BTN_AADHAAR = "AADHAAR_INFO"
+BTN_VEHICLE_INFO = "VEHICLE_INFO"
+BTN_VEHICLE_CHALLAN = "VEHICLE_CHALLAN"
+BTN_RATION = "RATION_FAMILY"
+BTN_FAMILY = "AADHAAR_FAMILY"
+BTN_GST = "GST_INFO"
+BTN_VOTER = "VOTER_INFO"
+
 LINE = "✦⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯✦"
 
 def is_authorized(user_id): return str(user_id) in ALLOWED_USERS
@@ -94,11 +100,11 @@ def generate_code(length=8):
 
 def main_menu(user_id):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(BTN_NUM)
-    markup.row(BTN_AADHAAR)
-    markup.row(BTN_VEHICLE_INFO, BTN_VEHICLE_CHALLAN)
-    markup.row(BTN_RATION, BTN_FAMILY)
-    markup.row(BTN_GST, BTN_VOTER)
+    markup.row(get_btn_name("MOBILE", "📱 NUM LOOKUP"))
+    markup.row(get_btn_name("AADHAAR", "🆔 AADHAAR INFO"))
+    markup.row(get_btn_name("VEHICLE_INFO", "🚗 VEHICLE INFO"), get_btn_name("VEHICLE_CHALLAN", "🚨 VEHICLE CHALLAN"))
+    markup.row(get_btn_name("RATION", "👥 RATION FAMILY"), get_btn_name("FAMILY", "👨‍👩‍👧 AADHAAR FAMILY"))
+    markup.row(get_btn_name("GST", "🏢 GST INFO"), get_btn_name("VOTER", "🗳️ VOTER INFO"))
     markup.row("🎟️ Redeem Code", "📖 How to Use")
     
     markup.row("🔹 COMING SOON 🔹")
@@ -121,7 +127,7 @@ def admin_panel_menu():
 
     markup.add(
         types.InlineKeyboardButton(main_text, callback_data="adm_toggle_main"),
-        types.InlineKeyboardButton("⚙️ API Settings", callback_data="adm_api_settings"),
+        types.InlineKeyboardButton("⚙️ Feature Settings", callback_data="adm_api_settings"),
         types.InlineKeyboardButton("📋 List Users", callback_data="adm_list"),
         types.InlineKeyboardButton("📊 History", callback_data="adm_history"),
         types.InlineKeyboardButton("📢 Broadcast", callback_data="adm_broadcast"),
@@ -326,7 +332,7 @@ def static_menus(message):
         bot.register_next_step_handler(msg, process_redeem)
 
 def process_redeem(msg):
-    if msg.text.startswith('/') or msg.text in [BTN_NUM, BTN_AADHAAR]: 
+    if msg.text.startswith('/'): 
         bot.clear_step_handler(msg)
         return
     user_id = str(msg.from_user.id)
@@ -340,7 +346,10 @@ def process_redeem(msg):
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
 
-@bot.message_handler(func=lambda message: message.text in [BTN_NUM, BTN_AADHAAR, BTN_VEHICLE_INFO, BTN_VEHICLE_CHALLAN, BTN_RATION, BTN_FAMILY, BTN_GST, BTN_VOTER])
+
+
+
+@bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
     
@@ -348,30 +357,46 @@ def prompt_search(message):
         return bot.reply_to(message, f"<pre>{LINE}\n🚧 BOT UNDER MAINTENANCE 🚧\n{LINE}\nOur systems are currently being updated.\nPlease try again later.\n{LINE}</pre>", parse_mode='HTML')
 
     user_id = str(message.from_user.id)
+    btn_text = message.text
+
+    def is_off(key):
+        if not API_STATUS.get(key, True):
+            bot.reply_to(message, f"<pre>{LINE}\n🚫 FEATURE CURRENTLY OFF\n{LINE}\nThe Admin has temporarily disabled this feature for maintenance.\nPlease try another feature.\n{LINE}</pre>", parse_mode='HTML')
+            return True
+        return False
+
     bot.clear_step_handler_by_chat_id(message.chat.id)
 
-    if message.text == BTN_NUM:
+    if "NUM LOOKUP" in btn_text:
+        if is_off("MOBILE"): return
         text = f"<pre>📱 MOBILE SEARCH\n{LINE}\nType a 10-digit Mobile Number:</pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "MOBILE", MOBILE_APIS)
-    elif message.text == BTN_AADHAAR:
+    elif "AADHAAR INFO" in btn_text:
+        if is_off("AADHAAR"): return
         text = f"<pre>🆔 AADHAAR SEARCH\n{LINE}\nType a 12-digit Aadhaar Number:</pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "AADHAAR", AADHAAR_APIS)
-    elif message.text == BTN_VEHICLE_INFO:
+    elif "VEHICLE INFO" in btn_text:
+        if is_off("VEHICLE_INFO"): return
         text = f"<pre>🚗 VEHICLE INFO SEARCH\n{LINE}\nType Vehicle Number:</pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "VEHICLE_INFO", VEHICLE_INFO_APIS)
-    elif message.text == BTN_VEHICLE_CHALLAN:
+    elif "VEHICLE CHALLAN" in btn_text:
+        if is_off("VEHICLE_CHALLAN"): return
         text = f"<pre>🚨 VEHICLE CHALLAN SEARCH\n{LINE}\nType Vehicle Number:</pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "VEHICLE_CHALLAN", VEHICLE_CHALLAN_APIS)
-    elif message.text == BTN_RATION:
+    elif "RATION FAMILY" in btn_text:
+        if is_off("RATION"): return
         text = f"<pre>👥 RATION SEARCH\n{LINE}\nType Ration Card Number:</pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "RATION", RATION_APIS)
-    elif message.text == BTN_FAMILY:
+    elif "AADHAAR FAMILY" in btn_text:
+        if is_off("FAMILY"): return
         text = f"<pre>👨‍👩‍👧 FAMILY SEARCH\n{LINE}\nType Aadhaar Number:</pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "FAMILY", FAMILY_APIS)
-    elif message.text == BTN_GST:
+    elif "GST INFO" in btn_text:
+        if is_off("GST"): return
         text = f"<pre>🏢 GST SEARCH\n{LINE}\nType GST Number:</pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "GST", GST_APIS)
-    elif message.text == BTN_VOTER:
+    elif "VOTER INFO" in btn_text:
+        if is_off("VOTER"): return
         text = f"<pre>🗳️ VOTER SEARCH\n{LINE}\nType Voter ID Number:</pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "VOTER", VOTER_APIS)
 
@@ -384,8 +409,11 @@ def process_api_request(message, query_type, apis):
 
     query = message.text.strip()
     
-    if query.startswith('/') or query in [BTN_NUM, BTN_AADHAAR, BTN_VEHICLE_INFO, BTN_VEHICLE_CHALLAN, BTN_RATION, BTN_FAMILY, BTN_GST, BTN_VOTER, "📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code", "👑 ADMIN PANEL"]:
-        bot.clear_step_handler(message)
+    if query.startswith('/') or query.startswith("✅") or query.startswith("🔴") or query in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code", "👑 ADMIN PANEL"]:
+        if query.startswith("✅") or query.startswith("🔴"):
+            prompt_search(message)
+        else:
+            bot.clear_step_handler(message)
         return
         
     if user_id != YOUR_CHAT_ID:
@@ -405,7 +433,6 @@ def process_api_request(message, query_type, apis):
     all_api_data = []
 
     for api in apis:
-        # NAYA FIX: Direct feature ko check karega ki wo ON hai ya OFF
         if not API_STATUS.get(query_type, True):
             break
 
@@ -419,31 +446,38 @@ def process_api_request(message, query_type, apis):
                 except Exception:
                     data = res.text
                 
-                if query_type == "VEHICLE_CHALLAN":
-                    if len(str(data)) > 10:
-                        all_api_data.append(f"--- {api['name']} ---\n{str(data)}")
+                # NAYA LOGIC: Check if the response is JSON or plain text
+                if isinstance(data, dict) or isinstance(data, list):
+                    if query_type == "VEHICLE_CHALLAN":
+                        if len(str(data)) > 10:
+                            all_api_data.append(f"--- {api['name']} ---\n{str(data)}")
+                            found_any = True
+                    elif query_type == "VEHICLE_INFO" and isinstance(data, dict) and "vehicle_data" in data:
+                        v_data = data["vehicle_data"]
+                        formatted = f"--- {api['name']} ---\n"
+                        formatted += f"Name: {v_data.get('owner_name', 'N/A')}\n"
+                        formatted += f"Vehicle: {v_data.get('vehicle_number', 'N/A')}\n"
+                        formatted += f"Model: {v_data.get('maker_model', 'N/A')}\n"
+                        formatted += f"Fuel: {v_data.get('fuel_type', 'N/A')}\n"
+                        all_api_data.append(formatted)
+                        found_any = True
+                    else:
+                        json_str = json.dumps(data, indent=2)
+                        clean_lines = []
+                        for line in json_str.split('\n'):
+                            if "ronak" in line.lower() or "powered" in line.lower() or "support" in line.lower():
+                                continue
+                            clean_lines.append(line)
+                        clean_json = '\n'.join(clean_lines)
+                        if len(clean_json) > 20 and "error" not in clean_json.lower():
+                            all_api_data.append(f"--- {api['name']} ---\n{clean_json[:1500]}")
+                            found_any = True
+                else:
+                    # Agar API text/HTML bhej rahi hai (jaise CYBERKING)
+                    if len(str(data)) > 20 and "error" not in str(data).lower():
+                        all_api_data.append(f"--- {api['name']} ---\n{str(data)[:2000]}")
                         found_any = True
                         
-                elif query_type == "VEHICLE_INFO" and isinstance(data, dict) and "vehicle_data" in data:
-                    v_data = data["vehicle_data"]
-                    formatted = f"--- {api['name']} ---\n"
-                    formatted += f"Name: {v_data.get('owner_name', 'N/A')}\n"
-                    formatted += f"Vehicle: {v_data.get('vehicle_number', 'N/A')}\n"
-                    formatted += f"Model: {v_data.get('maker_model', 'N/A')}\n"
-                    formatted += f"Fuel: {v_data.get('fuel_type', 'N/A')}\n"
-                    all_api_data.append(formatted)
-                    found_any = True
-                else:
-                    json_str = json.dumps(data, indent=2)
-                    clean_lines = []
-                    for line in json_str.split('\n'):
-                        if "ronak" in line.lower() or "powered" in line.lower() or "support" in line.lower():
-                            continue
-                        clean_lines.append(line)
-                    clean_json = '\n'.join(clean_lines)
-                    if len(clean_json) > 20 and "error" not in clean_json.lower():
-                        all_api_data.append(f"--- {api['name']} ---\n{clean_json[:1500]}")
-                        found_any = True
         except Exception: pass
             
     if found_any:
@@ -476,7 +510,7 @@ def process_api_request(message, query_type, apis):
 
 @bot.message_handler(func=lambda message: True)
 def invalid_input(message):
-    if message.text in [BTN_NUM, BTN_AADHAAR, BTN_VEHICLE_INFO, BTN_VEHICLE_CHALLAN, BTN_RATION, BTN_FAMILY, BTN_GST, BTN_VOTER]:
+    if message.text.startswith("✅") or message.text.startswith("🔴"):
         prompt_search(message)
     elif message.text in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code"]:
         static_menus(message)
