@@ -30,7 +30,7 @@ API_STATUS = {
     "FAMILY": True,
     "GST": True,
     "VOTER": True,
-    "TG_LOOKUP": True # Naya button status
+    "TG_LOOKUP": True
 }
 
 ALLOWED_USERS = [
@@ -71,7 +71,6 @@ VOTER_APIS = [
     {"name": "ALLPRINTHUB (Voter)", "url": "https://api.allprinthub.in/api?=voter_info_x&key=153f4492d&ronak_api={}"}
 ]
 
-# NAYI API YAHAN ADD KI GAYI HAI
 TG_LOOKUP_APIS = [
     {"name": "PROAPIS (TG Lookup)", "url": "https://tg.proapis.bond/tg?key=happy&username={}"}
 ]
@@ -110,10 +109,7 @@ def main_menu(user_id):
     markup.row(get_btn_name("VEHICLE_INFO", "🚗 VEHICLE INFO"), get_btn_name("VEHICLE_CHALLAN", "🚨 VEHICLE CHALLAN"))
     markup.row(get_btn_name("RATION", "👥 RATION FAMILY"), get_btn_name("FAMILY", "👨‍👩‍👧 AADHAAR FAMILY"))
     markup.row(get_btn_name("GST", "🏢 GST INFO"), get_btn_name("VOTER", "🗳️ VOTER INFO"))
-    
-    # NAYA BUTTON YAHAN HAI
     markup.row("🔓 [UNLOCKED] 🧠 TG → NUMBER") 
-    
     markup.row("🎟️ Redeem Code", "📖 How to Use")
     
     markup.row("🔹 COMING SOON 🔹")
@@ -168,7 +164,6 @@ def delete_message_later(chat_id, message_id, delay=60):
     time.sleep(delay)
     try: bot.delete_message(chat_id, message_id)
     except: pass
-
 
 
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
@@ -474,7 +469,8 @@ def process_api_request(message, query_type, apis):
                         json_str = json.dumps(data, indent=2)
                         clean_lines = []
                         for line in json_str.split('\n'):
-                            if "ronak" in line.lower() or "powered" in line.lower() or "support" in line.lower():
+                            # YAHAN FILTER LAGA HAI: API_Developer aur propotalx hata dega
+                            if "ronak" in line.lower() or "powered" in line.lower() or "support" in line.lower() or "api_developer" in line.lower() or "proportalx" in line.lower():
                                 continue
                             clean_lines.append(line)
                         clean_json = '\n'.join(clean_lines)
