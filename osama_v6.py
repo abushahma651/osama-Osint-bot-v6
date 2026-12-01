@@ -350,6 +350,7 @@ def process_redeem(msg):
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
 
+
 @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🔓 [UNLOCKED] 🧠 TG → NUMBER")
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
@@ -431,6 +432,16 @@ def process_api_request(message, query_type, apis):
         
     msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING {query_type}:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
     
+    # Log formatting
+    display_query = query
+    if query_type == "TG_LOOKUP":
+        if query.startswith("@"):
+            display_query = f"{query} (Username)"
+        elif query.isdigit():
+            display_query = f"{query} (Telegram ID)"
+        else:
+            display_query = f"{query} (Link/Other)"
+
     if user_id not in SEARCH_HISTORY: SEARCH_HISTORY[user_id] = []
     SEARCH_HISTORY[user_id].append(f"{query_type} : {query}")
     
@@ -469,7 +480,6 @@ def process_api_request(message, query_type, apis):
                         json_str = json.dumps(data, indent=2)
                         clean_lines = []
                         for line in json_str.split('\n'):
-                            # YAHAN FILTER LAGA HAI: API_Developer aur propotalx hata dega
                             if "ronak" in line.lower() or "powered" in line.lower() or "support" in line.lower() or "api_developer" in line.lower() or "proportalx" in line.lower():
                                 continue
                             clean_lines.append(line)
@@ -489,7 +499,7 @@ def process_api_request(message, query_type, apis):
     if found_any:
         if user_id != YOUR_CHAT_ID: USER_DATA[user_id]["credits"] -= 1
         
-        report = f"<pre>NERD PRIVATE OSINT REPORT\n{LINE}\nQUERY  : {query}\nTYPE   : {query_type}\n{LINE}\n"
+        report = f"<pre>NERD PRIVATE OSINT REPORT\n{LINE}\nQUERY  : {display_query}\nTYPE   : {query_type}\n{LINE}\n"
         report += "\n\n".join(all_api_data)
         report += f"\n{LINE}\nBy : @OSMIUM_9\nNERD PRIVATE OSINT\n{LINE}\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
         
@@ -502,15 +512,15 @@ def process_api_request(message, query_type, apis):
         
         if user_id != YOUR_CHAT_ID:
             try:
-                log_text = f"<pre>🚨 NEW SEARCH (SUCCESS) 🚨\n{LINE}\n👤 NAME : {message.from_user.first_name}\n🆔 ID   : {user_id}\n🔍 QUERY: {query}\n{LINE}</pre>"
+                log_text = f"<pre>🚨 NEW SEARCH (SUCCESS) 🚨\n{LINE}\n👤 NAME : {message.from_user.first_name}\n🆔 ID   : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
                 bot.send_message(YOUR_CHAT_ID, log_text, parse_mode='HTML')
             except: pass
     else:
-        bot.edit_message_text(text=f"<pre>🔴 DATA NOT FOUND\n{LINE}\nTARGET : {query}\nSTATUS : NO RECORDS.\n\n✅ No credits deducted.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
+        bot.edit_message_text(text=f"<pre>🔴 DATA NOT FOUND\n{LINE}\nTARGET : {display_query}\nSTATUS : NO RECORDS.\n\n✅ No credits deducted.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
         
         if user_id != YOUR_CHAT_ID:
             try:
-                log_text = f"<pre>🚨 NEW SEARCH (FAILED) 🚨\n{LINE}\n👤 NAME : {message.from_user.first_name}\n🆔 ID   : {user_id}\n🔍 QUERY: {query}\n{LINE}</pre>"
+                log_text = f"<pre>🚨 NEW SEARCH (FAILED) 🚨\n{LINE}\n👤 NAME : {message.from_user.first_name}\n🆔 ID   : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
                 bot.send_message(YOUR_CHAT_ID, log_text, parse_mode='HTML')
             except: pass
 
