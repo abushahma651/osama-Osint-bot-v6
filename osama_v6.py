@@ -29,7 +29,8 @@ API_STATUS = {
     "RATION": True,
     "FAMILY": True,
     "GST": True,
-    "VOTER": True
+    "VOTER": True,
+    "TG_LOOKUP": True # Naya button status
 }
 
 ALLOWED_USERS = [
@@ -41,8 +42,7 @@ ALLOWED_USERS = [
 # --- APIS ---
 MOBILE_APIS = [
     {"name": "DARK_NET (Mobile)", "url": "https://api.darknetwork.site/index.php?api=hi_tek&key=key_DarkApiX444&search={}"},
-    {"name": "SOCIALXHUB (Mobile)", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"},
-    {"name": "CYBERKING (Mobile)", "url": "https://cyberking.great-site.net/Api.php?api=number&key=Sameerbhai&q={}"}
+    {"name": "SOCIALXHUB (Mobile)", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"}
 ]
 
 AADHAAR_APIS = [
@@ -71,6 +71,11 @@ VOTER_APIS = [
     {"name": "ALLPRINTHUB (Voter)", "url": "https://api.allprinthub.in/api?=voter_info_x&key=153f4492d&ronak_api={}"}
 ]
 
+# NAYI API YAHAN ADD KI GAYI HAI
+TG_LOOKUP_APIS = [
+    {"name": "PROAPIS (TG Lookup)", "url": "https://tg.proapis.bond/tg?key=happy&username={}"}
+]
+
 def get_btn_name(key, base_text):
     status = "✅ [LIVE]" if API_STATUS.get(key, True) else "🔴 [OFF]"
     return f"{status} {base_text}"
@@ -83,6 +88,7 @@ BTN_RATION = "RATION_FAMILY"
 BTN_FAMILY = "AADHAAR_FAMILY"
 BTN_GST = "GST_INFO"
 BTN_VOTER = "VOTER_INFO"
+BTN_TG_LOOKUP = "TG_LOOKUP"
 
 LINE = "✦⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯✦"
 
@@ -104,10 +110,13 @@ def main_menu(user_id):
     markup.row(get_btn_name("VEHICLE_INFO", "🚗 VEHICLE INFO"), get_btn_name("VEHICLE_CHALLAN", "🚨 VEHICLE CHALLAN"))
     markup.row(get_btn_name("RATION", "👥 RATION FAMILY"), get_btn_name("FAMILY", "👨‍👩‍👧 AADHAAR FAMILY"))
     markup.row(get_btn_name("GST", "🏢 GST INFO"), get_btn_name("VOTER", "🗳️ VOTER INFO"))
+    
+    # NAYA BUTTON YAHAN HAI
+    markup.row("🔓 [UNLOCKED] 🧠 TG → NUMBER") 
+    
     markup.row("🎟️ Redeem Code", "📖 How to Use")
     
     markup.row("🔹 COMING SOON 🔹")
-    markup.row("⏳ [SOON] 🧠 TG ID → Num", "⏳ [SOON] 👤 TG User → Num")
     markup.row("⏳ [SOON] 📧 Email → Num", "⏳ [SOON] 🌐 Web Scraper")
     markup.row("⏳ [SOON] 🏡 Vehicle Address", "⏳ [SOON] 📄 RC → PDF")
     markup.row("⏳ [SOON] 📸 Instagram Info", "⏳ [SOON] 💳 PAN Info")
@@ -159,6 +168,7 @@ def delete_message_later(chat_id, message_id, delay=60):
     time.sleep(delay)
     try: bot.delete_message(chat_id, message_id)
     except: pass
+
 
 
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
@@ -345,7 +355,7 @@ def process_redeem(msg):
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
 
-@bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
+@bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🔓 [UNLOCKED] 🧠 TG → NUMBER")
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
     
@@ -395,6 +405,10 @@ def prompt_search(message):
         if is_off("VOTER"): return
         text = f"<pre>🗳️ VOTER SEARCH\n{LINE}\nType Voter ID Number:</pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "VOTER", VOTER_APIS)
+    elif "TG → NUMBER" in btn_text:
+        if is_off("TG_LOOKUP"): return
+        text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:</pre>"
+        bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
 
 def process_api_request(message, query_type, apis):
     user_id = str(message.from_user.id)
@@ -405,8 +419,8 @@ def process_api_request(message, query_type, apis):
 
     query = message.text.strip()
     
-    if query.startswith('/') or query.startswith("✅") or query.startswith("🔴") or query in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code", "👑 ADMIN PANEL"]:
-        if query.startswith("✅") or query.startswith("🔴"):
+    if query.startswith('/') or query.startswith("✅") or query.startswith("🔴") or query.startswith("🔓") or query in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code", "👑 ADMIN PANEL"]:
+        if query.startswith("✅") or query.startswith("🔴") or query.startswith("🔓"):
             prompt_search(message)
         else:
             bot.clear_step_handler(message)
@@ -434,8 +448,7 @@ def process_api_request(message, query_type, apis):
 
         try:
             url = api["url"].format(query)
-            # TIMEOUT 60 se 15 kar diya hai
-            res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=15)
+            res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=60)
             
             if res.status_code == 200:
                 try:
@@ -507,7 +520,7 @@ def process_api_request(message, query_type, apis):
 
 @bot.message_handler(func=lambda message: True)
 def invalid_input(message):
-    if message.text.startswith("✅") or message.text.startswith("🔴"):
+    if message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🔓 [UNLOCKED] 🧠 TG → NUMBER":
         prompt_search(message)
     elif message.text in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code"]:
         static_menus(message)
@@ -534,6 +547,3 @@ if __name__ == "__main__":
     while True:
         try: bot.polling(none_stop=True, timeout=60)
         except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
-
-
-
