@@ -384,6 +384,7 @@ def process_redeem(msg):
 
 
 
+
 @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🔓 [UNLOCKED] 🧠 TG → NUMBER")
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
@@ -476,7 +477,6 @@ def process_api_request(message, query_type, apis):
     formatted_query = query
     if query_type == "MOBILE":
         formatted_query = query.replace("+91", "").replace(" ", "")
-        # Agar user ne country code nahi dala, toh add karo
         if len(formatted_query) == 10:
             formatted_query = "91" + formatted_query
         
@@ -496,21 +496,18 @@ def process_api_request(message, query_type, apis):
     
     found_any = False
     all_api_data = []
+    record_counter = 1 # Records count karne ke liye
 
     for api in apis:
         if not API_STATUS.get(query_type, True):
             break
 
         try:
-            # NAYA FIX: Agar Mobile search hai toh URL mein '+' add karo
             final_url_query = formatted_query if query_type == "MOBILE" else query
             if query_type == "MOBILE" and str(final_url_query).startswith("91"):
                 final_url_query = "+" + str(final_url_query)
             
             url = api["url"].format(final_url_query)
-            
-            # Debug print
-            print(f"[API HIT] {api['name']} -> {url}")
             
             headers = {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -527,32 +524,37 @@ def process_api_request(message, query_type, apis):
                 if isinstance(data, dict) or isinstance(data, list):
                     if query_type == "VEHICLE_CHALLAN":
                         if len(str(data)) > 10:
-                            all_api_data.append(f"--- {api['name']} ---\n{str(data)}")
+                            all_api_data.append(f"--- RECORD {record_counter} ---\n{str(data)}")
                             found_any = True
+                            record_counter += 1
                     elif query_type == "VEHICLE_INFO" and isinstance(data, dict) and "vehicle_data" in data:
                         v_data = data["vehicle_data"]
-                        formatted = f"--- {api['name']} ---\n"
+                        formatted = f"--- RECORD {record_counter} ---\n"
                         formatted += f"Name: {v_data.get('owner_name', 'N/A')}\n"
                         formatted += f"Vehicle: {v_data.get('vehicle_number', 'N/A')}\n"
                         formatted += f"Model: {v_data.get('maker_model', 'N/A')}\n"
                         formatted += f"Fuel: {v_data.get('fuel_type', 'N/A')}\n"
                         all_api_data.append(formatted)
                         found_any = True
+                        record_counter += 1
                     else:
                         json_str = json.dumps(data, indent=2)
                         clean_lines = []
                         for line in json_str.split('\n'):
-                            if "ronak" in line.lower() or "powered" in line.lower() or "support" in line.lower() or "api_developer" in line.lower() or "proportalx" in line.lower():
+                            # YAHAN BAKWAAS LINES FILTER HO RAHI HAIN
+                            if any(x in line.lower() for x in ["ronak", "powered", "support", "api_developer", "proportalx", "timestamp", "requests today", "request limit", "response_time", "relevance_score", "source", "row_id"]):
                                 continue
                             clean_lines.append(line)
                         clean_json = '\n'.join(clean_lines)
                         if len(clean_json) > 20 and "error" not in clean_json.lower():
-                            all_api_data.append(f"--- {api['name']} ---\n{clean_json[:1500]}")
+                            all_api_data.append(f"--- RECORD {record_counter} ---\n{clean_json[:1500]}")
                             found_any = True
+                            record_counter += 1
                 else:
                     if len(str(data)) > 20 and "error" not in str(data).lower():
-                        all_api_data.append(f"--- {api['name']} ---\n{str(data)[:2000]}")
+                        all_api_data.append(f"--- RECORD {record_counter} ---\n{str(data)[:2000]}")
                         found_any = True
+                        record_counter += 1
                         
         except Exception as e: 
             print(f"API ERROR ({api['name']}): {e}")
