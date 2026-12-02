@@ -54,7 +54,6 @@ ALLOWED_USERS = [
 ]
 
 # --- APIS ---
-# NAYI API YAHAN ADD KI GAYI HAI (Mobile Section Mein)
 MOBILE_APIS = [
     {"name": "DARK_NET (Mobile)", "url": "https://api.darknetwork.site/index.php?api=hi_tek&key=key_DarkApiX444&search={}"},
     {"name": "SOCIALXHUB (Mobile)", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"},
@@ -473,7 +472,7 @@ def process_api_request(message, query_type, apis):
         ACTIVE_STATES[user_id] = None
         return bot.reply_to(message, "<pre>🚫 ERROR: PROTECTED IDENTITY.\nAccess Denied.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
         
-    # NAYA LOGIC: Agar Mobile search hai, toh format karo
+    # FORMAT QUERY
     formatted_query = query
     if query_type == "MOBILE":
         formatted_query = query.replace("+91", "").replace(" ", "")
@@ -503,11 +502,21 @@ def process_api_request(message, query_type, apis):
             break
 
         try:
-            # Agar mobile search hai toh naya query use karo
+            # NAYA FIX: Agar Mobile search hai toh URL mein '+' add karo
             final_url_query = formatted_query if query_type == "MOBILE" else query
+            if query_type == "MOBILE" and str(final_url_query).startswith("91"):
+                final_url_query = "+" + str(final_url_query)
+            
             url = api["url"].format(final_url_query)
             
-            res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=15)
+            # Debug print
+            print(f"[API HIT] {api['name']} -> {url}")
+            
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Accept': 'application/json'
+            }
+            res = requests.get(url, headers=headers, timeout=15)
             
             if res.status_code == 200:
                 try:
