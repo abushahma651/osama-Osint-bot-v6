@@ -15,24 +15,25 @@ BOT_TOKEN = os.environ.get('BOT_TOKEN')
 YOUR_CHAT_ID = str(os.environ.get('CHAT_ID'))
 bot = telebot.TeleBot(BOT_TOKEN)
 
+# DYNAMIC OWNER NAME FETCH
+try:
+    OWNER_INFO = bot.get_chat(YOUR_CHAT_ID)
+    OWNER_NAME = OWNER_INFO.first_name
+except:
+    OWNER_NAME = "NERD"
+
 # DATABASE SETUP (Credits save rakhne ke liye)
 conn = sqlite3.connect("nerd_vip.db", check_same_thread=False)
 cursor = conn.cursor()
 cursor.execute("CREATE TABLE IF NOT EXISTS user_data (user_id TEXT PRIMARY KEY, credits INTEGER, last_claim REAL)")
 conn.commit()
 
-# DYNAMIC OWNER NAME FETCH
-try:
-    OWNER_INFO = bot.get_chat(YOUR_CHAT_ID)
-    OWNER_NAME = OWNER_INFO.first_name
-except:
-    OWNER_NAME = "ADMIN"
-
 SEARCH_HISTORY = {} 
 REDEEM_CODES = {} 
 PROTECTED_NUMBERS = ["9621303160", "7991536322", "8604302624", "6204473620"]
 
 BOT_STATUS = {"maintenance": False}
+ACTIVE_STATES = {} # BUTTON SPAM FIX
 
 API_STATUS = {
     "MOBILE": True, 
@@ -53,10 +54,13 @@ ALLOWED_USERS = [
 ]
 
 # --- APIS ---
+# NAYI API YAHAN ADD KI GAYI HAI (Mobile Section Mein)
 MOBILE_APIS = [
     {"name": "DARK_NET (Mobile)", "url": "https://api.darknetwork.site/index.php?api=hi_tek&key=key_DarkApiX444&search={}"},
-    {"name": "SOCIALXHUB (Mobile)", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"}
+    {"name": "SOCIALXHUB (Mobile)", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"},
+    {"name": "DARK-INFO (Mobile)", "url": "https://dark-info.site/test/api.php?key=Dark-info%3F008&num={}"}
 ]
+
 AADHAAR_APIS = [
     {"name": "DARK_NET (Aadhaar)", "url": "https://api.darknetwork.site/index.php?api=hi_tek&key=key_DarkApiX444&search={}"},
     {"name": "SOCIALXHUB (Aadhaar)", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"}
@@ -101,11 +105,9 @@ LINE = "✦⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
 
 def is_authorized(user_id): return str(user_id) in ALLOWED_USERS
 
-# DATABASE SE CREDITS FETCH KARNA (Taaki reset na ho)
 def get_user_credits(user_id):
     user_id = str(user_id)
     if user_id == YOUR_CHAT_ID: return "UNLIMITED"
-    
     cursor.execute("SELECT credits FROM user_data WHERE user_id=?", (user_id,))
     row = cursor.fetchone()
     if not row:
@@ -174,7 +176,6 @@ def api_settings_menu():
 
 def result_menu():
     markup = types.InlineKeyboardMarkup()
-    # Dynamic Name fetch kiya gaya hai
     markup.add(types.InlineKeyboardButton(f"👨‍💻 Contact Developer ({OWNER_NAME})", url=f"tg://user?id={YOUR_CHAT_ID}"))
     return markup
 
@@ -186,6 +187,8 @@ def delete_message_later(chat_id, message_id, delay=60):
     time.sleep(delay)
     try: bot.delete_message(chat_id, message_id)
     except: pass
+
+
 
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
@@ -263,7 +266,6 @@ def process_broadcast(message):
     success = 0
     for uid in ALLOWED_USERS:
         try:
-            # PIN FEATURE ADDED HERE
             sent_msg = bot.send_message(uid, f"<pre>📢 ADMIN BROADCAST\n{LINE}\n{message.text}\n{LINE}</pre>", parse_mode='HTML')
             bot.pin_chat_message(chat_id=uid, message_id=sent_msg.message_id, disable_notification=True)
             success += 1
@@ -276,12 +278,9 @@ def process_addcredit(message):
         args = message.text.split()
         target_id = args[0]
         amount = int(args[1])
-        
-        # Fetch current credits, add amount, and update in DB
         current = get_user_credits(target_id)
         if current == "UNLIMITED": current = 0
         update_user_credits(target_id, current + amount)
-        
         bot.reply_to(message, f"<pre>✅ Added {amount} credits to {target_id}.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
         try: bot.send_message(target_id, f"<pre>🎉 You received {amount} credits from {OWNER_NAME}!</pre>", parse_mode='HTML')
         except: pass
@@ -341,10 +340,8 @@ def static_menus(message):
         if user_id == YOUR_CHAT_ID:
             bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()}: UNLIMITED CREDITS</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
             return
-        if user_id not in USER_DATA: USER_DATA[user_id] = {"credits": 5, "last_claim": 0}
-        current_time = time.time()
         
-        # DATABASE SE LAST CLAIM CHECK KARNA
+        current_time = time.time()
         cursor.execute("SELECT last_claim FROM user_data WHERE user_id=?", (user_id,))
         row = cursor.fetchone()
         last_claim = row[0] if row else 0
@@ -357,7 +354,6 @@ def static_menus(message):
             bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id))
             return
             
-        # CLAIM 5 CREDITS NOW
         current_credits = get_user_credits(user_id)
         update_user_credits(user_id, current_credits + 5)
         cursor.execute("UPDATE user_data SET last_claim=? WHERE user_id=?", (current_time, user_id))
@@ -381,10 +377,8 @@ def process_redeem(msg):
     code = msg.text.strip().upper()
     if code in REDEEM_CODES:
         amount = REDEEM_CODES[code]
-        
         current_credits = get_user_credits(user_id)
         update_user_credits(user_id, current_credits + amount)
-        
         del REDEEM_CODES[code]
         bot.reply_to(msg, f"<pre>🎉 CODE REDEEMED\n{LINE}\n+{amount} CREDITS\nBALANCE : {get_user_credits(user_id)}\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
@@ -401,9 +395,14 @@ def prompt_search(message):
     user_id = str(message.from_user.id)
     btn_text = message.text
 
+    # DOUBLE CLICK FIX
+    if ACTIVE_STATES.get(user_id) == "SEARCHING":
+        return bot.reply_to(message, "<pre>⚠️ Please wait, your previous search is still processing...</pre>", parse_mode='HTML')
+    ACTIVE_STATES[user_id] = "AWAITING_INPUT"
+
     def is_off(key):
         if not API_STATUS.get(key, True):
-            bot.reply_to(message, f"<pre>{LINE}\n🚫 FEATURE CURRENTLY OFF\n{LINE}\nThe Admin has temporarily disabled this feature for maintenance.\nPlease try another feature.\n{LINE}</pre>", parse_mode='HTML')
+            bot.reply_to(message, f"<pre>{LINE}\n🚫 FEATURE CURRENTLY OFF\n{LINE}\nThe Admin has temporarily disabled this feature.\nPlease try another feature.\n{LINE}</pre>", parse_mode='HTML')
             return True
         return False
 
@@ -411,7 +410,7 @@ def prompt_search(message):
 
     if "NUM LOOKUP" in btn_text:
         if is_off("MOBILE"): return
-        text = f"<pre>📱 MOBILE SEARCH\n{LINE}\nType a 10-digit Mobile Number:</pre>"
+        text = f"<pre>📱 MOBILE SEARCH\n{LINE}\nSend Mobile Number with +91 (e.g., +919876543210):</pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "MOBILE", MOBILE_APIS)
     elif "AADHAAR INFO" in btn_text:
         if is_off("AADHAAR"): return
@@ -457,18 +456,30 @@ def process_api_request(message, query_type, apis):
     
     if query.startswith('/') or query.startswith("✅") or query.startswith("🔴") or query.startswith("🔓") or query in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code", "👑 ADMIN PANEL"]:
         if query.startswith("✅") or query.startswith("🔴") or query.startswith("🔓"):
+            ACTIVE_STATES[user_id] = None
             prompt_search(message)
         else:
+            ACTIVE_STATES[user_id] = None
             bot.clear_step_handler(message)
         return
         
     if user_id != YOUR_CHAT_ID:
         credits = get_user_credits(user_id)
         if credits < 1:
+            ACTIVE_STATES[user_id] = None
             return bot.reply_to(message, "<pre>❌ ERROR: INSUFFICIENT CREDITS.\nYou need 1 credit to search.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
     if query in PROTECTED_NUMBERS:
+        ACTIVE_STATES[user_id] = None
         return bot.reply_to(message, "<pre>🚫 ERROR: PROTECTED IDENTITY.\nAccess Denied.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+        
+    # NAYA LOGIC: Agar Mobile search hai, toh format karo
+    formatted_query = query
+    if query_type == "MOBILE":
+        formatted_query = query.replace("+91", "").replace(" ", "")
+        # Agar user ne country code nahi dala, toh add karo
+        if len(formatted_query) == 10:
+            formatted_query = "91" + formatted_query
         
     msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING {query_type}:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
     
@@ -492,8 +503,11 @@ def process_api_request(message, query_type, apis):
             break
 
         try:
-            url = api["url"].format(query)
-            res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=60)
+            # Agar mobile search hai toh naya query use karo
+            final_url_query = formatted_query if query_type == "MOBILE" else query
+            url = api["url"].format(final_url_query)
+            
+            res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=15)
             
             if res.status_code == 200:
                 try:
@@ -551,12 +565,15 @@ def process_api_request(message, query_type, apis):
         threading.Thread(target=delete_message_later, args=(message.chat.id, sent_msg.message_id, 60)).start()
         bot.delete_message(message.chat.id, msg.message_id)
         
+        ACTIVE_STATES[user_id] = None # Reset State
+        
         if user_id != YOUR_CHAT_ID:
             try:
                 log_text = f"<pre>🚨 NEW SEARCH (SUCCESS) 🚨\n{LINE}\n👤 NAME : {message.from_user.first_name}\n🆔 ID   : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
                 bot.send_message(YOUR_CHAT_ID, log_text, parse_mode='HTML')
             except: pass
     else:
+        ACTIVE_STATES[user_id] = None # Reset State
         bot.edit_message_text(text=f"<pre>🔴 DATA NOT FOUND\n{LINE}\nTARGET : {display_query}\nSTATUS : NO RECORDS.\n\n✅ No credits deducted.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
         
         if user_id != YOUR_CHAT_ID:
@@ -594,5 +611,3 @@ if __name__ == "__main__":
     while True:
         try: bot.polling(none_stop=True, timeout=60)
         except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
-
-
