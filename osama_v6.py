@@ -7,6 +7,7 @@ import time
 import random
 import string
 import json
+import sqlite3
 from telebot import types
 
 # --- CONFIGURATION ---
@@ -14,7 +15,19 @@ BOT_TOKEN = os.environ.get('BOT_TOKEN')
 YOUR_CHAT_ID = str(os.environ.get('CHAT_ID'))
 bot = telebot.TeleBot(BOT_TOKEN)
 
-USER_DATA = {} 
+# DATABASE SETUP (Credits save rakhne ke liye)
+conn = sqlite3.connect("nerd_vip.db", check_same_thread=False)
+cursor = conn.cursor()
+cursor.execute("CREATE TABLE IF NOT EXISTS user_data (user_id TEXT PRIMARY KEY, credits INTEGER, last_claim REAL)")
+conn.commit()
+
+# DYNAMIC OWNER NAME FETCH
+try:
+    OWNER_INFO = bot.get_chat(YOUR_CHAT_ID)
+    OWNER_NAME = OWNER_INFO.first_name
+except:
+    OWNER_NAME = "ADMIN"
+
 SEARCH_HISTORY = {} 
 REDEEM_CODES = {} 
 PROTECTED_NUMBERS = ["9621303160", "7991536322", "8604302624", "6204473620"]
@@ -40,26 +53,20 @@ ALLOWED_USERS = [
 ]
 
 # --- APIS ---
-# NAYI API YAHAN ADD KAR DI GAYI HAI
 MOBILE_APIS = [
     {"name": "DARK_NET (Mobile)", "url": "https://api.darknetwork.site/index.php?api=hi_tek&key=key_DarkApiX444&search={}"},
-    {"name": "SOCIALXHUB (Mobile)", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"},
-    {"name": "DARK-INFO (Mobile)", "url": "https://dark-info.site/test/api.php?key=Dark-info%3F008&num={}"}
+    {"name": "SOCIALXHUB (Mobile)", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"}
 ]
-
 AADHAAR_APIS = [
     {"name": "DARK_NET (Aadhaar)", "url": "https://api.darknetwork.site/index.php?api=hi_tek&key=key_DarkApiX444&search={}"},
     {"name": "SOCIALXHUB (Aadhaar)", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"}
 ]
-
 VEHICLE_INFO_APIS = [
     {"name": "SOCIALXHUB (Vehicle)", "url": "https://socialxhub.online/vhi?q={}&page=1&token=ak_0dc6a0959e094e838360bc611dfcab16"}
 ]
-
 VEHICLE_CHALLAN_APIS = [
     {"name": "ALLPRINTHUB (Challan)", "url": "https://api.allprinthub.in/api?=challan&key=Ronak_api&v={}"}
 ]
-
 RATION_APIS = [
     {"name": "SOCIALXHUB (Ration)", "url": "https://socialxhub.online/ration?q={}&page=1&token=ak_16649033d4924a4eba978c9b7fd8c109"}
 ]
@@ -72,7 +79,6 @@ GST_APIS = [
 VOTER_APIS = [
     {"name": "ALLPRINTHUB (Voter)", "url": "https://api.allprinthub.in/api?=voter_info_x&key=153f4492d&ronak_api={}"}
 ]
-
 TG_LOOKUP_APIS = [
     {"name": "PROAPIS (TG Lookup)", "url": "https://tg.proapis.bond/tg?key=happy&username={}"}
 ]
@@ -95,11 +101,24 @@ LINE = "✦⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
 
 def is_authorized(user_id): return str(user_id) in ALLOWED_USERS
 
+# DATABASE SE CREDITS FETCH KARNA (Taaki reset na ho)
 def get_user_credits(user_id):
     user_id = str(user_id)
     if user_id == YOUR_CHAT_ID: return "UNLIMITED"
-    if user_id not in USER_DATA: USER_DATA[user_id] = {"credits": 5, "last_claim": 0}
-    return USER_DATA[user_id]["credits"]
+    
+    cursor.execute("SELECT credits FROM user_data WHERE user_id=?", (user_id,))
+    row = cursor.fetchone()
+    if not row:
+        cursor.execute("INSERT INTO user_data (user_id, credits, last_claim) VALUES (?, ?, ?)", (user_id, 5, 0))
+        conn.commit()
+        return 5
+    return row[0]
+
+def update_user_credits(user_id, amount):
+    user_id = str(user_id)
+    if user_id == YOUR_CHAT_ID: return
+    cursor.execute("UPDATE user_data SET credits=? WHERE user_id=?", (amount, user_id))
+    conn.commit()
 
 def generate_code(length=8):
     return ''.join(random.choice(string.ascii_uppercase + string.DIGITS) for i in range(length))
@@ -155,11 +174,12 @@ def api_settings_menu():
 
 def result_menu():
     markup = types.InlineKeyboardMarkup()
-    markup.add(types.InlineKeyboardButton("👨‍💻 Contact Developer (NERD)", url=f"tg://user?id={YOUR_CHAT_ID}"))
+    # Dynamic Name fetch kiya gaya hai
+    markup.add(types.InlineKeyboardButton(f"👨‍💻 Contact Developer ({OWNER_NAME})", url=f"tg://user?id={YOUR_CHAT_ID}"))
     return markup
 
 def send_access_denied(message):
-    text = f"<pre>{LINE}\n❌ ACCESS DENIED\n{LINE}\nSTATUS  : RESTRICTED\nREASON  : INSUFFICIENT CLEARANCE\n\nThis is a private NERD OSINT tool.\nYou don't have permission to use it.\n{LINE}\n👉 To get VIP access, contact NERD.\n{LINE}</pre>"
+    text = f"<pre>{LINE}\n❌ ACCESS DENIED\n{LINE}\nSTATUS  : RESTRICTED\nREASON  : INSUFFICIENT CLEARANCE\n\nThis is a private tool.\nYou don't have permission to use it.\n{LINE}\n👉 To get VIP access, contact {OWNER_NAME}.\n{LINE}</pre>"
     bot.reply_to(message, text, parse_mode='HTML', reply_markup=result_menu())
 
 def delete_message_later(chat_id, message_id, delay=60):
@@ -167,10 +187,9 @@ def delete_message_later(chat_id, message_id, delay=60):
     try: bot.delete_message(chat_id, message_id)
     except: pass
 
-
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
-    bot.reply_to(message, f"<pre>👑 OWNER CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
+    bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("adm_") or call.data.startswith("api_"))
 def admin_callbacks(call):
@@ -189,7 +208,7 @@ def admin_callbacks(call):
         bot.edit_message_text("<pre>⚙️ FEATURE SETTINGS\nClick on any Feature to turn it ON or OFF.</pre>", chat_id=call.message.chat.id, message_id=call.message.message_id, parse_mode='HTML', reply_markup=api_settings_menu())
 
     elif call.data == "adm_back":
-        bot.edit_message_text(f"<pre>👑 OWNER CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", chat_id=call.message.chat.id, message_id=call.message.message_id, parse_mode='HTML', reply_markup=admin_panel_menu())
+        bot.edit_message_text(f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", chat_id=call.message.chat.id, message_id=call.message.message_id, parse_mode='HTML', reply_markup=admin_panel_menu())
 
     elif call.data.startswith("api_toggle_"):
         api_name = call.data.replace("api_toggle_", "")
@@ -244,10 +263,12 @@ def process_broadcast(message):
     success = 0
     for uid in ALLOWED_USERS:
         try:
-            bot.send_message(uid, f"<pre>📢 ADMIN BROADCAST\n{LINE}\n{message.text}\n{LINE}</pre>", parse_mode='HTML')
+            # PIN FEATURE ADDED HERE
+            sent_msg = bot.send_message(uid, f"<pre>📢 ADMIN BROADCAST\n{LINE}\n{message.text}\n{LINE}</pre>", parse_mode='HTML')
+            bot.pin_chat_message(chat_id=uid, message_id=sent_msg.message_id, disable_notification=True)
             success += 1
         except: pass
-    bot.reply_to(message, f"<pre>✅ Broadcast sent to {success} users.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
+    bot.reply_to(message, f"<pre>✅ Broadcast sent & pinned to {success} users.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
 def process_addcredit(message):
     if str(message.from_user.id) != YOUR_CHAT_ID: return
@@ -255,10 +276,14 @@ def process_addcredit(message):
         args = message.text.split()
         target_id = args[0]
         amount = int(args[1])
-        if target_id not in USER_DATA: USER_DATA[target_id] = {"credits": 0, "last_claim": 0}
-        USER_DATA[target_id]["credits"] += amount
+        
+        # Fetch current credits, add amount, and update in DB
+        current = get_user_credits(target_id)
+        if current == "UNLIMITED": current = 0
+        update_user_credits(target_id, current + amount)
+        
         bot.reply_to(message, f"<pre>✅ Added {amount} credits to {target_id}.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-        try: bot.send_message(target_id, f"<pre>🎉 You received {amount} credits from Admin!</pre>", parse_mode='HTML')
+        try: bot.send_message(target_id, f"<pre>🎉 You received {amount} credits from {OWNER_NAME}!</pre>", parse_mode='HTML')
         except: pass
     except: bot.reply_to(message, "<pre>❌ Invalid format. Use: 123456789 50</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
@@ -292,9 +317,9 @@ def send_welcome(message):
     user_id = str(message.from_user.id)
     credits = get_user_credits(user_id)
     image_url = "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80"
-    text = f"<pre>╔══════════════════════════════╗\n║      NERD PRIVATE OSINT      ║\n╚══════════════════════════════╝\n"
+    text = f"<pre>╔══════════════════════════════╗\n║      PRIVATE OSINT TOOL      ║\n╚══════════════════════════════╝\n"
     text += f"👋 Welcome!\n{LINE}\n👤 NAME    : {message.from_user.first_name}\n🆔 USER ID : {user_id}\n💳 CREDITS : {credits}\n"
-    text += f"{LINE}\n🚧 NOTE: ALL APIs ARE ACTIVE.\n{LINE}\n🔒 VIP Access required for searching.\n👑 OWNER — @OSMIUM_9\n{LINE}</pre>"
+    text += f"{LINE}\n🚧 NOTE: ALL APIs ARE ACTIVE.\n{LINE}\n🔒 VIP Access required for searching.\n👑 OWNER — {OWNER_NAME} (@OSMIUM_9)\n{LINE}</pre>"
     bot.send_photo(message.chat.id, image_url, caption=text, parse_mode='HTML', reply_markup=main_menu(user_id))
 
 @bot.message_handler(func=lambda message: message.text in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code"])
@@ -310,24 +335,35 @@ def static_menus(message):
         text = f"<pre>📖 SYSTEM MANUAL\n{LINE}\n[1] Select a feature from the menu.\n[2] Send the required info.\n[3] Cost: 1 credit per success.\n[4] Use Daily Claim for free credits.\n[5] Reports auto-delete in 60s.\n{LINE}\nSUPPORT: @OSMIUM_9</pre>"
         bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id))
     elif message.text == "🛒 Buy Credits":
-        text = f"<pre>🛒 BUY CREDITS\n{LINE}\nStatus : AVAILABLE\nMethod : Manual Contact\n{LINE}\n👉 Click the button below to message NERD.</pre>"
+        text = f"<pre>🛒 BUY CREDITS\n{LINE}\nStatus : AVAILABLE\nMethod : Manual Contact\n{LINE}\n👉 Click the button below to message {OWNER_NAME}.</pre>"
         bot.reply_to(message, text, parse_mode='HTML', reply_markup=result_menu())
     elif message.text == "🎁 Daily Claim":
         if user_id == YOUR_CHAT_ID:
-            bot.reply_to(message, "<pre>👑 OWNER: UNLIMITED CREDITS</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+            bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()}: UNLIMITED CREDITS</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
             return
-        if user_id not in USER_DATA: USER_DATA[user_id] = {"credits": 0, "last_claim": 0}
+        if user_id not in USER_DATA: USER_DATA[user_id] = {"credits": 5, "last_claim": 0}
         current_time = time.time()
-        if current_time - USER_DATA[user_id]["last_claim"] < 86400:
-            rem = 86400 - (current_time - USER_DATA[user_id]["last_claim"])
+        
+        # DATABASE SE LAST CLAIM CHECK KARNA
+        cursor.execute("SELECT last_claim FROM user_data WHERE user_id=?", (user_id,))
+        row = cursor.fetchone()
+        last_claim = row[0] if row else 0
+        
+        if current_time - last_claim < 86400:
+            rem = 86400 - (current_time - last_claim)
             h = int(rem // 3600)
             m = int((rem % 3600) // 60)
             text = f"<pre>⏳ CLAIM BLOCKED\n{LINE}\nTIME LEFT : {h}h {m}m\n{LINE}</pre>"
             bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id))
             return
-        USER_DATA[user_id]["credits"] += 10
-        USER_DATA[user_id]["last_claim"] = current_time
-        text = f"<pre>🎉 CLAIM SUCCESSFUL\n{LINE}\n+10 CREDITS\nBALANCE : {USER_DATA[user_id]['credits']}\n{LINE}</pre>"
+            
+        # CLAIM 5 CREDITS NOW
+        current_credits = get_user_credits(user_id)
+        update_user_credits(user_id, current_credits + 5)
+        cursor.execute("UPDATE user_data SET last_claim=? WHERE user_id=?", (current_time, user_id))
+        conn.commit()
+        
+        text = f"<pre>🎉 CLAIM SUCCESSFUL\n{LINE}\n+5 CREDITS\nBALANCE : {get_user_credits(user_id)}\n{LINE}</pre>"
         bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id))
     elif message.text == "📊 My Credits":
         credits = get_user_credits(user_id)
@@ -345,12 +381,13 @@ def process_redeem(msg):
     code = msg.text.strip().upper()
     if code in REDEEM_CODES:
         amount = REDEEM_CODES[code]
-        if user_id not in USER_DATA: USER_DATA[user_id] = {"credits": 0, "last_claim": 0}
-        USER_DATA[user_id]["credits"] += amount
+        
+        current_credits = get_user_credits(user_id)
+        update_user_credits(user_id, current_credits + amount)
+        
         del REDEEM_CODES[code]
-        bot.reply_to(msg, f"<pre>🎉 CODE REDEEMED\n{LINE}\n+{amount} CREDITS\nBALANCE : {USER_DATA[user_id]['credits']}\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+        bot.reply_to(msg, f"<pre>🎉 CODE REDEEMED\n{LINE}\n+{amount} CREDITS\nBALANCE : {get_user_credits(user_id)}\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
-
 
 
 
@@ -426,8 +463,8 @@ def process_api_request(message, query_type, apis):
         return
         
     if user_id != YOUR_CHAT_ID:
-        if user_id not in USER_DATA: USER_DATA[user_id] = {"credits": 5, "last_claim": 0}
-        if USER_DATA[user_id]["credits"] < 1:
+        credits = get_user_credits(user_id)
+        if credits < 1:
             return bot.reply_to(message, "<pre>❌ ERROR: INSUFFICIENT CREDITS.\nYou need 1 credit to search.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
     if query in PROTECTED_NUMBERS:
@@ -499,11 +536,13 @@ def process_api_request(message, query_type, apis):
             pass
             
     if found_any:
-        if user_id != YOUR_CHAT_ID: USER_DATA[user_id]["credits"] -= 1
+        if user_id != YOUR_CHAT_ID: 
+            current_credits = get_user_credits(user_id)
+            update_user_credits(user_id, current_credits - 1)
         
-        report = f"<pre>NERD PRIVATE OSINT REPORT\n{LINE}\nQUERY  : {display_query}\nTYPE   : {query_type}\n{LINE}\n"
+        report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY  : {display_query}\nTYPE   : {query_type}\n{LINE}\n"
         report += "\n\n".join(all_api_data)
-        report += f"\n{LINE}\nBy : @OSMIUM_9\nNERD PRIVATE OSINT\n{LINE}\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
+        report += f"\n{LINE}\nBy : {OWNER_NAME} (@OSMIUM_9)\n{LINE}\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
         
         if len(report) > 4000:
             report = report[:3900] + "\n... [DATA TRUNCATED] ...\n</pre>"
@@ -541,7 +580,7 @@ def invalid_input(message):
 # --- WEB SERVER ---
 app = Flask(__name__)
 @app.route('/')
-def home(): return "NERD OSINT Bot Running!"
+def home(): return "PRIVATE OSINT Bot Running!"
 
 def run_web():
     try: app.run(host='0.0.0.0', port=int(os.environ.get("PORT", 8080)))
@@ -555,3 +594,5 @@ if __name__ == "__main__":
     while True:
         try: bot.polling(none_stop=True, timeout=60)
         except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
+
+
