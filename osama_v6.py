@@ -15,33 +15,40 @@ BOT_TOKEN = os.environ.get('BOT_TOKEN')
 YOUR_CHAT_ID = str(os.environ.get('CHAT_ID'))
 bot = telebot.TeleBot(BOT_TOKEN)
 
-# DYNAMIC OWNER NAME
+# DATABASE SETUP (Credits save rakhne ke liye)
+conn = sqlite3.connect("nerd_vip.db", check_same_thread=False)
+cursor = conn.cursor()
+cursor.execute("CREATE TABLE IF NOT EXISTS user_data (user_id TEXT PRIMARY KEY, credits INTEGER, last_claim REAL)")
+conn.commit()
+
+# DYNAMIC OWNER NAME FETCH
 try:
     OWNER_INFO = bot.get_chat(YOUR_CHAT_ID)
     OWNER_NAME = OWNER_INFO.first_name
 except:
-    OWNER_NAME = "NERD"
+    OWNER_NAME = "ADMIN"
 
-# DATABASE SETUP (Credits & History save rakhne ke liye)
-conn = sqlite3.connect("nerd_vip.db", check_same_thread=False)
-cursor = conn.cursor()
-cursor.execute("CREATE TABLE IF NOT EXISTS user_data (user_id TEXT PRIMARY KEY, credits INTEGER, last_claim REAL)")
-cursor.execute("CREATE TABLE IF NOT EXISTS search_history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, query_type TEXT, query_data TEXT, timestamp TEXT)")
-conn.commit()
-
+SEARCH_HISTORY = {} 
 REDEEM_CODES = {} 
 PROTECTED_NUMBERS = ["9621303160", "7991536322", "8604302624", "6204473620"]
 
 BOT_STATUS = {"maintenance": False}
-ACTIVE_STATES = {} # Button spam rokne ke liye
 
 API_STATUS = {
-    "MOBILE": True, "AADHAAR": True, "VEHICLE_INFO": True, "VEHICLE_CHALLAN": True,
-    "RATION": True, "FAMILY": True, "GST": True, "VOTER": True, "TG_LOOKUP": True
+    "MOBILE": True, 
+    "AADHAAR": True, 
+    "VEHICLE_INFO": True, 
+    "VEHICLE_CHALLAN": True,
+    "RATION": True,
+    "FAMILY": True,
+    "GST": True,
+    "VOTER": True,
+    "TG_LOOKUP": True
 }
 
 ALLOWED_USERS = [
-    YOUR_CHAT_ID, "8707785706", "8898567917", "6700078527",
+    YOUR_CHAT_ID,       
+    "8707785706", "8898567917", "6700078527",
     "5704555109", "901112667", "8659201578"
 ]
 
@@ -94,9 +101,11 @@ LINE = "✦⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
 
 def is_authorized(user_id): return str(user_id) in ALLOWED_USERS
 
+# DATABASE SE CREDITS FETCH KARNA (Taaki reset na ho)
 def get_user_credits(user_id):
     user_id = str(user_id)
     if user_id == YOUR_CHAT_ID: return "UNLIMITED"
+    
     cursor.execute("SELECT credits FROM user_data WHERE user_id=?", (user_id,))
     row = cursor.fetchone()
     if not row:
@@ -144,9 +153,8 @@ def admin_panel_menu():
     markup.add(
         types.InlineKeyboardButton(main_text, callback_data="adm_toggle_main"),
         types.InlineKeyboardButton("⚙️ Feature Settings", callback_data="adm_api_settings"),
-        types.InlineKeyboardButton("👤 Check User Credits", callback_data="adm_check_credits"),
-        types.InlineKeyboardButton("📜 Full Search History", callback_data="adm_full_history"),
-        types.InlineKeyboardButton("🕵️‍♂️ Recent Logs", callback_data="adm_recent_logs"),
+        types.InlineKeyboardButton("📋 List Users", callback_data="adm_list"),
+        types.InlineKeyboardButton("📊 History", callback_data="adm_history"),
         types.InlineKeyboardButton("📢 Broadcast", callback_data="adm_broadcast"),
         types.InlineKeyboardButton("➕ Add Credits", callback_data="adm_addcredit"),
         types.InlineKeyboardButton("🎟️ Gen Code", callback_data="adm_gencode"),
@@ -164,11 +172,10 @@ def api_settings_menu():
     markup.add(types.InlineKeyboardButton("🔙 Back to Admin", callback_data="adm_back"))
     return markup
 
-def result_menu(profile_url=None):
+def result_menu():
     markup = types.InlineKeyboardMarkup()
-    if profile_url:
-        markup.add(types.InlineKeyboardButton("👤 View Target Profile", url=profile_url))
-    markup.add(types.InlineKeyboardButton(f"👨‍💻 Contact Dev ({OWNER_NAME})", url=f"tg://user?id={YOUR_CHAT_ID}"))
+    # Dynamic Name fetch kiya gaya hai
+    markup.add(types.InlineKeyboardButton(f"👨‍💻 Contact Developer ({OWNER_NAME})", url=f"tg://user?id={YOUR_CHAT_ID}"))
     return markup
 
 def send_access_denied(message):
@@ -215,37 +222,28 @@ def admin_callbacks(call):
     elif action == "close":
         bot.delete_message(call.message.chat.id, call.message.message_id)
         bot.send_message(call.message.chat.id, "<pre>Admin Panel Closed.</pre>", parse_mode='HTML', reply_markup=main_menu(call.from_user.id))
-        
-    elif action == "check_credits":
-        msg = bot.send_message(call.message.chat.id, "<pre>👤 Enter User ID to check credits:</pre>", parse_mode='HTML')
-        bot.register_next_step_handler(msg, process_check_credits)
-        
-    elif action == "full_history":
-        cursor.execute("SELECT user_id, query_type, query_data, timestamp FROM search_history ORDER BY id DESC")
-        rows = cursor.fetchall()
-        if not rows:
+    elif action == "list":
+        text = "<pre>👑 VIP ACCESS LIST\n" + LINE + "\n"
+        for i, uid in enumerate(ALLOWED_USERS, 1):
+            role = "(OWNER)" if str(uid) == YOUR_CHAT_ID else ""
+            try: name = bot.get_chat(uid).first_name
+            except: name = "Unknown"
+            text += f"{i}. {name} | {uid} {role}\n"
+        text += LINE + "</pre>"
+        bot.send_message(call.message.chat.id, text, parse_mode='HTML')
+    elif action == "history":
+        if not SEARCH_HISTORY:
             bot.send_message(call.message.chat.id, "<pre>📊 No search history found.</pre>", parse_mode='HTML')
             return
-        
-        text = f"<pre>📜 FULL SEARCH HISTORY (ALL TIME)\n{LINE}\n"
-        for row in rows:
-            text += f"👤 User: {row[0]}\n🔍 Type: {row[1]}\n📝 Query: {row[2]}\n🕒 Time: {row[3]}\n{LINE}\n"
-        
+        text = "<pre>📊 FULL SEARCH HISTORY\n" + LINE + "\n"
+        for uid, queries in SEARCH_HISTORY.items():
+            text += f"👤 ID : {uid}\n🔍 Total : {len(queries)}\n{LINE}\n"
+        text += "</pre>"
         if len(text) > 4000:
-            with open("full_history.txt", "w") as f: f.write(text)
-            bot.send_document(call.message.chat.id, open("full_history.txt", "rb"))
+            with open("history.txt", "w") as f: f.write(text)
+            bot.send_document(call.message.chat.id, open("history.txt", "rb"))
         else:
             bot.send_message(call.message.chat.id, text, parse_mode='HTML')
-            
-    elif action == "recent_logs":
-        cursor.execute("SELECT user_id, query_type, query_data, timestamp FROM search_history ORDER BY id DESC LIMIT 15")
-        rows = cursor.fetchall()
-        text = f"<pre>🕵️‍♂️ RECENT ACTIVITY LOGS\n{LINE}\n"
-        for row in rows:
-            text += f"👤 User: {row[0]}\n🔍 Type: {row[1]}\n📝 Query: {row[2]}\n🕒 Time: {row[3]}\n{LINE}\n"
-        text += "</pre>"
-        bot.send_message(call.message.chat.id, text, parse_mode='HTML')
-
     elif action == "broadcast":
         msg = bot.send_message(call.message.chat.id, "<pre>📢 Enter the broadcast message:</pre>", parse_mode='HTML')
         bot.register_next_step_handler(msg, process_broadcast)
@@ -262,19 +260,12 @@ def admin_callbacks(call):
         msg = bot.send_message(call.message.chat.id, "<pre>❌ Enter User ID to remove:</pre>", parse_mode='HTML')
         bot.register_next_step_handler(msg, process_remove)
 
-def process_check_credits(message):
-    try:
-        uid = message.text.strip()
-        credits = get_user_credits(uid)
-        bot.reply_to(message, f"<pre>💳 User {uid} has {credits} credits.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-    except:
-        bot.reply_to(message, "<pre>❌ Invalid ID.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-
 def process_broadcast(message):
     if str(message.from_user.id) != YOUR_CHAT_ID: return
     success = 0
     for uid in ALLOWED_USERS:
         try:
+            # PIN FEATURE ADDED HERE
             sent_msg = bot.send_message(uid, f"<pre>📢 ADMIN BROADCAST\n{LINE}\n{message.text}\n{LINE}</pre>", parse_mode='HTML')
             bot.pin_chat_message(chat_id=uid, message_id=sent_msg.message_id, disable_notification=True)
             success += 1
@@ -287,9 +278,12 @@ def process_addcredit(message):
         args = message.text.split()
         target_id = args[0]
         amount = int(args[1])
+        
+        # Fetch current credits, add amount, and update in DB
         current = get_user_credits(target_id)
         if current == "UNLIMITED": current = 0
         update_user_credits(target_id, current + amount)
+        
         bot.reply_to(message, f"<pre>✅ Added {amount} credits to {target_id}.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
         try: bot.send_message(target_id, f"<pre>🎉 You received {amount} credits from {OWNER_NAME}!</pre>", parse_mode='HTML')
         except: pass
@@ -349,8 +343,10 @@ def static_menus(message):
         if user_id == YOUR_CHAT_ID:
             bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()}: UNLIMITED CREDITS</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
             return
-        
+        if user_id not in USER_DATA: USER_DATA[user_id] = {"credits": 5, "last_claim": 0}
         current_time = time.time()
+        
+        # DATABASE SE LAST CLAIM CHECK KARNA
         cursor.execute("SELECT last_claim FROM user_data WHERE user_id=?", (user_id,))
         row = cursor.fetchone()
         last_claim = row[0] if row else 0
@@ -363,6 +359,7 @@ def static_menus(message):
             bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id))
             return
             
+        # CLAIM 5 CREDITS NOW
         current_credits = get_user_credits(user_id)
         update_user_credits(user_id, current_credits + 5)
         cursor.execute("UPDATE user_data SET last_claim=? WHERE user_id=?", (current_time, user_id))
@@ -386,8 +383,10 @@ def process_redeem(msg):
     code = msg.text.strip().upper()
     if code in REDEEM_CODES:
         amount = REDEEM_CODES[code]
+        
         current_credits = get_user_credits(user_id)
         update_user_credits(user_id, current_credits + amount)
+        
         del REDEEM_CODES[code]
         bot.reply_to(msg, f"<pre>🎉 CODE REDEEMED\n{LINE}\n+{amount} CREDITS\nBALANCE : {get_user_credits(user_id)}\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
@@ -404,14 +403,9 @@ def prompt_search(message):
     user_id = str(message.from_user.id)
     btn_text = message.text
 
-    # DOUBLE CLICK FIX
-    if ACTIVE_STATES.get(user_id) == "SEARCHING":
-        return bot.reply_to(message, "<pre>⚠️ Please wait, your previous search is still processing...</pre>", parse_mode='HTML')
-    ACTIVE_STATES[user_id] = "AWAITING_INPUT"
-
     def is_off(key):
         if not API_STATUS.get(key, True):
-            bot.reply_to(message, f"<pre>{LINE}\n🚫 FEATURE CURRENTLY OFF\n{LINE}\nThe Admin has temporarily disabled this feature.\n{LINE}</pre>", parse_mode='HTML')
+            bot.reply_to(message, f"<pre>{LINE}\n🚫 FEATURE CURRENTLY OFF\n{LINE}\nThe Admin has temporarily disabled this feature for maintenance.\nPlease try another feature.\n{LINE}</pre>", parse_mode='HTML')
             return True
         return False
 
@@ -465,21 +459,17 @@ def process_api_request(message, query_type, apis):
     
     if query.startswith('/') or query.startswith("✅") or query.startswith("🔴") or query.startswith("🔓") or query in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code", "👑 ADMIN PANEL"]:
         if query.startswith("✅") or query.startswith("🔴") or query.startswith("🔓"):
-            ACTIVE_STATES[user_id] = None
             prompt_search(message)
         else:
-            ACTIVE_STATES[user_id] = None
             bot.clear_step_handler(message)
         return
         
     if user_id != YOUR_CHAT_ID:
         credits = get_user_credits(user_id)
         if credits < 1:
-            ACTIVE_STATES[user_id] = None
             return bot.reply_to(message, "<pre>❌ ERROR: INSUFFICIENT CREDITS.\nYou need 1 credit to search.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
     if query in PROTECTED_NUMBERS:
-        ACTIVE_STATES[user_id] = None
         return bot.reply_to(message, "<pre>🚫 ERROR: PROTECTED IDENTITY.\nAccess Denied.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
         
     msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING {query_type}:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
@@ -493,14 +483,11 @@ def process_api_request(message, query_type, apis):
         else:
             display_query = f"{query} (Link/Other)"
 
-    # Save to History DB
-    t = time.strftime("%Y-%m-%d %H:%M:%S")
-    cursor.execute("INSERT INTO search_history (user_id, query_type, query_data, timestamp) VALUES (?, ?, ?, ?)", (user_id, query_type, display_query, t))
-    conn.commit()
+    if user_id not in SEARCH_HISTORY: SEARCH_HISTORY[user_id] = []
+    SEARCH_HISTORY[user_id].append(f"{query_type} : {query}")
     
     found_any = False
     all_api_data = []
-    profile_url = None
 
     for api in apis:
         if not API_STATUS.get(query_type, True):
@@ -541,11 +528,6 @@ def process_api_request(message, query_type, apis):
                         if len(clean_json) > 20 and "error" not in clean_json.lower():
                             all_api_data.append(f"--- {api['name']} ---\n{clean_json[:1500]}")
                             found_any = True
-                            
-                            # EXTRACT PROFILE URL FOR TG LOOKUP
-                            if query_type == "TG_LOOKUP" and query.startswith("@"):
-                                profile_url = f"https://t.me/{query.replace('@', '')}"
-                                
                 else:
                     if len(str(data)) > 20 and "error" not in str(data).lower():
                         all_api_data.append(f"--- {api['name']} ---\n{str(data)[:2000]}")
@@ -560,23 +542,16 @@ def process_api_request(message, query_type, apis):
             current_credits = get_user_credits(user_id)
             update_user_credits(user_id, current_credits - 1)
         
-        # Original UI Format
-        report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY  : {query}\nTYPE   : {query_type}\n{LINE}\n"
+        report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY  : {display_query}\nTYPE   : {query_type}\n{LINE}\n"
         report += "\n\n".join(all_api_data)
-        
-        # Trace ID (Watermark) Add
-        trace_id = ''.join(random.choices(string.ascii_uppercase + string.DIGITS, k=6))
-        
-        report += f"\n{LINE}\nBy : {OWNER_NAME} (@OSMIUM_9)\nTrace ID: {trace_id}\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
+        report += f"\n{LINE}\nBy : {OWNER_NAME} (@OSMIUM_9)\n{LINE}\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
         
         if len(report) > 4000:
             report = report[:3900] + "\n... [DATA TRUNCATED] ...\n</pre>"
 
-        sent_msg = bot.send_message(message.chat.id, report, parse_mode='HTML', reply_markup=result_menu(profile_url))
+        sent_msg = bot.send_message(message.chat.id, report, parse_mode='HTML', reply_markup=result_menu())
         threading.Thread(target=delete_message_later, args=(message.chat.id, sent_msg.message_id, 60)).start()
         bot.delete_message(message.chat.id, msg.message_id)
-        
-        ACTIVE_STATES[user_id] = None # Reset State
         
         if user_id != YOUR_CHAT_ID:
             try:
@@ -584,7 +559,6 @@ def process_api_request(message, query_type, apis):
                 bot.send_message(YOUR_CHAT_ID, log_text, parse_mode='HTML')
             except: pass
     else:
-        ACTIVE_STATES[user_id] = None # Reset State
         bot.edit_message_text(text=f"<pre>🔴 DATA NOT FOUND\n{LINE}\nTARGET : {display_query}\nSTATUS : NO RECORDS.\n\n✅ No credits deducted.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
         
         if user_id != YOUR_CHAT_ID:
