@@ -82,8 +82,10 @@ GST_APIS = [
 VOTER_APIS = [
     {"name": "ALLPRINTHUB (Voter)", "url": "https://api.allprinthub.in/api?=voter_info_x&key=153f4492d&ronak_api={}"}
 ]
+
+# NAYI API YAHAN ADD KI GAYI HAI
 TG_LOOKUP_APIS = [
-    {"name": "PROAPIS (TG Lookup)", "url": "https://tg.proapis.bond/tg?key=happy&username={}"}
+    {"name": "RECORD 1", "url": "https://dark-info.site/tgi/api.php?key=%3F%3F%3F827%21%29%2B%2B%26%26&num={}"}
 ]
 
 def get_btn_name(key, base_text):
@@ -384,7 +386,6 @@ def process_redeem(msg):
 
 
 
-
 @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🔓 [UNLOCKED] 🧠 TG → NUMBER")
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
@@ -442,7 +443,7 @@ def prompt_search(message):
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "VOTER", VOTER_APIS)
     elif "TG → NUMBER" in btn_text:
         if is_off("TG_LOOKUP"): return
-        text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:</pre>"
+        text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches. Use wisely.</i></pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
 
 def process_api_request(message, query_type, apis):
@@ -496,7 +497,8 @@ def process_api_request(message, query_type, apis):
     
     found_any = False
     all_api_data = []
-    record_counter = 1 # Records count karne ke liye
+    rate_limit_hit = False
+    record_counter = 1 
 
     for api in apis:
         if not API_STATUS.get(query_type, True):
@@ -522,6 +524,12 @@ def process_api_request(message, query_type, apis):
                     data = res.text
                 
                 if isinstance(data, dict) or isinstance(data, list):
+                    
+                    # RATE LIMIT CHECK
+                    if isinstance(data, dict) and data.get("status") == "error" and "limit" in str(data).lower():
+                        rate_limit_hit = True
+                        break
+
                     if query_type == "VEHICLE_CHALLAN":
                         if len(str(data)) > 10:
                             all_api_data.append(f"--- RECORD {record_counter} ---\n{str(data)}")
@@ -541,7 +549,6 @@ def process_api_request(message, query_type, apis):
                         json_str = json.dumps(data, indent=2)
                         clean_lines = []
                         for line in json_str.split('\n'):
-                            # YAHAN BAKWAAS LINES FILTER HO RAHI HAIN
                             if any(x in line.lower() for x in ["ronak", "powered", "support", "api_developer", "proportalx", "timestamp", "requests today", "request limit", "response_time", "relevance_score", "source", "row_id"]):
                                 continue
                             clean_lines.append(line)
@@ -560,6 +567,10 @@ def process_api_request(message, query_type, apis):
             print(f"API ERROR ({api['name']}): {e}")
             pass
             
+    if rate_limit_hit and not found_any:
+        ACTIVE_STATES[user_id] = None
+        return bot.edit_message_text(text=f"<pre>🚫 RATE LIMIT REACHED\n{LINE}\nTARGET : {display_query}\nSTATUS : Today's search limit reached for this feature.\n\n👉 Please try again tomorrow.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
+
     if found_any:
         if user_id != YOUR_CHAT_ID: 
             current_credits = get_user_credits(user_id)
@@ -622,3 +633,4 @@ if __name__ == "__main__":
     while True:
         try: bot.polling(none_stop=True, timeout=60)
         except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
+
