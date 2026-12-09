@@ -26,6 +26,7 @@ except:
 conn = sqlite3.connect("nerd_vip.db", check_same_thread=False)
 cursor = conn.cursor()
 cursor.execute("CREATE TABLE IF NOT EXISTS user_data (user_id TEXT PRIMARY KEY, credits INTEGER, last_claim REAL)")
+cursor.execute("CREATE TABLE IF NOT EXISTS search_history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, query_type TEXT, query_data TEXT, timestamp TEXT)")
 conn.commit()
 
 SEARCH_HISTORY = {} 
@@ -55,35 +56,34 @@ ALLOWED_USERS = [
 
 # --- APIS ---
 MOBILE_APIS = [
-    {"name": "DARK_NET (Mobile)", "url": "https://api.darknetwork.site/index.php?api=hi_tek&key=key_DarkApiX444&search={}"},
-    {"name": "SOCIALXHUB (Mobile)", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"},
-    {"name": "DARK-INFO (Mobile)", "url": "https://dark-info.site/test/api.php?key=Dark-info%3F008&num={}"}
+    {"name": "RECORD 1", "url": "https://api.darknetwork.site/index.php?api=hi_tek&key=key_DarkApiX444&search={}"},
+    {"name": "RECORD 2", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"},
+    {"name": "RECORD 3", "url": "https://dark-info.site/test/api.php?key=Dark-info%3F008&num={}"}
 ]
 
 AADHAAR_APIS = [
-    {"name": "DARK_NET (Aadhaar)", "url": "https://api.darknetwork.site/index.php?api=hi_tek&key=key_DarkApiX444&search={}"},
-    {"name": "SOCIALXHUB (Aadhaar)", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"}
+    {"name": "RECORD 1", "url": "https://api.darknetwork.site/index.php?api=hi_tek&key=key_DarkApiX444&search={}"},
+    {"name": "RECORD 2", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"}
 ]
 VEHICLE_INFO_APIS = [
-    {"name": "SOCIALXHUB (Vehicle)", "url": "https://socialxhub.online/vhi?q={}&page=1&token=ak_0dc6a0959e094e838360bc611dfcab16"}
+    {"name": "RECORD 1", "url": "https://socialxhub.online/vhi?q={}&page=1&token=ak_0dc6a0959e094e838360bc611dfcab16"}
 ]
 VEHICLE_CHALLAN_APIS = [
-    {"name": "ALLPRINTHUB (Challan)", "url": "https://api.allprinthub.in/api?=challan&key=Ronak_api&v={}"}
+    {"name": "RECORD 1", "url": "https://api.allprinthub.in/api?=challan&key=Ronak_api&v={}"}
 ]
 RATION_APIS = [
-    {"name": "SOCIALXHUB (Ration)", "url": "https://socialxhub.online/ration?q={}&page=1&token=ak_16649033d4924a4eba978c9b7fd8c109"}
+    {"name": "RECORD 1", "url": "https://socialxhub.online/ration?q={}&page=1&token=ak_16649033d4924a4eba978c9b7fd8c109"}
 ]
 FAMILY_APIS = [
-    {"name": "ALLPRINTHUB (Family)", "url": "https://api.allprinthub.in/api?=adhaar_to_family_680&key=f4328e3c255b18&q={}"}
+    {"name": "RECORD 1", "url": "https://api.allprinthub.in/api?=adhaar_to_family_680&key=f4328e3c255b18&q={}"}
 ]
 GST_APIS = [
-    {"name": "SOCIALXHUB (GST)", "url": "https://socialxhub.online/gst?q={}&page=1&token=ak_a7a211dcad934e0693a3cdece31a8f1a"}
+    {"name": "RECORD 1", "url": "https://socialxhub.online/gst?q={}&page=1&token=ak_a7a211dcad934e0693a3cdece31a8f1a"}
 ]
 VOTER_APIS = [
-    {"name": "ALLPRINTHUB (Voter)", "url": "https://api.allprinthub.in/api?=voter_info_x&key=153f4492d&ronak_api={}"}
+    {"name": "RECORD 1", "url": "https://api.allprinthub.in/api?=voter_info_x&key=153f4492d&ronak_api={}"}
 ]
 
-# NAYI API YAHAN ADD KI GAYI HAI
 TG_LOOKUP_APIS = [
     {"name": "RECORD 1", "url": "https://dark-info.site/tgi/api.php?key=%3F%3F%3F827%21%29%2B%2B%26%26&num={}"}
 ]
@@ -188,7 +188,6 @@ def delete_message_later(chat_id, message_id, delay=60):
     time.sleep(delay)
     try: bot.delete_message(chat_id, message_id)
     except: pass
-
 
 
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
@@ -385,7 +384,6 @@ def process_redeem(msg):
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
 
-
 @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🔓 [UNLOCKED] 🧠 TG → NUMBER")
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
@@ -443,7 +441,7 @@ def prompt_search(message):
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "VOTER", VOTER_APIS)
     elif "TG → NUMBER" in btn_text:
         if is_off("TG_LOOKUP"): return
-        text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches. Use wisely.</i></pre>"
+        text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches.</i></pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
 
 def process_api_request(message, query_type, apis):
@@ -515,7 +513,8 @@ def process_api_request(message, query_type, apis):
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
                 'Accept': 'application/json'
             }
-            res = requests.get(url, headers=headers, timeout=15)
+            # TIMEOUT 8 SECONDS
+            res = requests.get(url, headers=headers, timeout=8)
             
             if res.status_code == 200:
                 try:
@@ -525,12 +524,26 @@ def process_api_request(message, query_type, apis):
                 
                 if isinstance(data, dict) or isinstance(data, list):
                     
-                    # RATE LIMIT CHECK
                     if isinstance(data, dict) and data.get("status") == "error" and "limit" in str(data).lower():
                         rate_limit_hit = True
                         break
 
-                    if query_type == "VEHICLE_CHALLAN":
+                    if query_type == "TG_LOOKUP" and isinstance(data, dict) and data.get("status") == "success":
+                        tg_data = data.get("data", {})
+                        owner_num = tg_data.get("Owner\u2260Num", tg_data.get("Owner≠Num", "N/A"))
+                        tg_id = tg_data.get("TG -ID", tg_data.get("TG -ID", "N/A"))
+                        country = tg_data.get("Country", "N/A")
+                        
+                        formatted = f"--- RECORD {record_counter} ---\n"
+                        formatted += f"📱 Owner Number : {owner_num}\n"
+                        formatted += f"🆔 Telegram ID  : {tg_id}\n"
+                        formatted += f"🌍 Country      : {country}\n"
+                        
+                        all_api_data.append(formatted)
+                        found_any = True
+                        record_counter += 1
+                        
+                    elif query_type == "VEHICLE_CHALLAN":
                         if len(str(data)) > 10:
                             all_api_data.append(f"--- RECORD {record_counter} ---\n{str(data)}")
                             found_any = True
@@ -576,9 +589,16 @@ def process_api_request(message, query_type, apis):
             current_credits = get_user_credits(user_id)
             update_user_credits(user_id, current_credits - 1)
         
+        today_str = time.strftime("%Y-%m-%d")
+        cursor.execute("SELECT COUNT(*) FROM search_history WHERE query_type='TG_LOOKUP' AND timestamp LIKE ?", (f"{today_str}%",))
+        today_count = cursor.fetchone()[0]
+        
         report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY  : {display_query}\nTYPE   : {query_type}\n{LINE}\n"
         report += "\n\n".join(all_api_data)
-        report += f"\n{LINE}\nBy : {OWNER_NAME} (@OSMIUM_9)\n{LINE}\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
+        report += f"\n{LINE}\nBy : {OWNER_NAME} (@OSMIUM_9)\n"
+        if query_type == "TG_LOOKUP":
+            report += f"📊 Today's Searches: {today_count}\n"
+        report += f"{LINE}\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
         
         if len(report) > 4000:
             report = report[:3900] + "\n... [DATA TRUNCATED] ...\n</pre>"
@@ -587,7 +607,7 @@ def process_api_request(message, query_type, apis):
         threading.Thread(target=delete_message_later, args=(message.chat.id, sent_msg.message_id, 60)).start()
         bot.delete_message(message.chat.id, msg.message_id)
         
-        ACTIVE_STATES[user_id] = None # Reset State
+        ACTIVE_STATES[user_id] = None
         
         if user_id != YOUR_CHAT_ID:
             try:
@@ -595,7 +615,7 @@ def process_api_request(message, query_type, apis):
                 bot.send_message(YOUR_CHAT_ID, log_text, parse_mode='HTML')
             except: pass
     else:
-        ACTIVE_STATES[user_id] = None # Reset State
+        ACTIVE_STATES[user_id] = None
         bot.edit_message_text(text=f"<pre>🔴 DATA NOT FOUND\n{LINE}\nTARGET : {display_query}\nSTATUS : NO RECORDS.\n\n✅ No credits deducted.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
         
         if user_id != YOUR_CHAT_ID:
