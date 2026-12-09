@@ -190,7 +190,6 @@ def delete_message_later(chat_id, message_id, delay=60):
     except: pass
 
 
-
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
     bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
@@ -383,9 +382,6 @@ def process_redeem(msg):
         del REDEEM_CODES[code]
         bot.reply_to(msg, f"<pre>🎉 CODE REDEEMED\n{LINE}\n+{amount} CREDITS\nBALANCE : {get_user_credits(user_id)}\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
-
-
-
 
 
 
@@ -658,8 +654,16 @@ def run_web():
 if __name__ == "__main__":
     print("Starting bot...")
     threading.Thread(target=run_web, daemon=True).start()
-    try: bot.remove_webhook()
-    except: pass
+    
+    # FIX FOR 409 CONFLICT ERROR
+    try: 
+        bot.remove_webhook()
+        time.sleep(2) 
+    except: 
+        pass
+        
     while True:
         try: bot.polling(none_stop=True, timeout=60)
         except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
+
+
