@@ -55,10 +55,9 @@ ALLOWED_USERS = [
 ]
 
 # --- APIS ---
+# SIRF TUMHARI NAYI API RAKHI HAI
 MOBILE_APIS = [
-    {"name": "RECORD 1", "url": "https://api.darknetwork.site/index.php?api=hi_tek&key=key_DarkApiX444&search={}"},
-    {"name": "RECORD 2", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"},
-    {"name": "RECORD 3", "url": "https://dark-info.site/test/api.php?key=Dark-info%3F008&num={}"}
+    {"name": "RECORD 1", "url": "https://dark-info.site/test/api.php?key=Dark-info%3F008&num={}"}
 ]
 
 AADHAAR_APIS = [
@@ -665,5 +664,6 @@ if __name__ == "__main__":
     while True:
         try: bot.polling(none_stop=True, timeout=60)
         except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
+
 
 
