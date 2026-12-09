@@ -20,7 +20,7 @@ try:
     OWNER_INFO = bot.get_chat(YOUR_CHAT_ID)
     OWNER_NAME = OWNER_INFO.first_name
 except:
-    OWNER_NAME = "Admin"
+    OWNER_NAME = "Osama"
 
 # DATABASE SETUP (Credits save rakhne ke liye)
 conn = sqlite3.connect("nerd_vip.db", check_same_thread=False)
@@ -55,7 +55,6 @@ ALLOWED_USERS = [
 ]
 
 # --- APIS ---
-# SIRF TUMHARI NAYI API RAKHI HAI (Mobile ke liye)
 MOBILE_APIS = [
     {"name": "RECORD 1", "url": "https://dark-info.site/test/api.php?key=Dark-info%3F008&num={}"}
 ]
@@ -176,12 +175,12 @@ def api_settings_menu():
 
 def result_menu():
     markup = types.InlineKeyboardMarkup()
-    # NAYA FIX: Privacy error se bachne ke liye simple callback button
-    markup.add(types.InlineKeyboardButton("👨‍💻 Contact Owner", callback_data="contact_owner"))
+    # YAHAN TUMHARA USERNAME DAAL DIYA HAI
+    markup.add(types.InlineKeyboardButton("👨‍💻 Contact Owner", url="https://t.me/OSMIUM_9")) 
     return markup
 
 def send_access_denied(message):
-    text = f"<pre>{LINE}\n❌ ACCESS DENIED\n{LINE}\nSTATUS  : RESTRICTED\nREASON  : INSUFFICIENT CLEARANCE\n\nThis is a private tool.\nYou don't have permission to use it.\n{LINE}\n👉 To get VIP access, contact Admin.\n{LINE}</pre>"
+    text = f"<pre>{LINE}\n❌ ACCESS DENIED\n{LINE}\nSTATUS  : RESTRICTED\nREASON  : INSUFFICIENT CLEARANCE\n\nThis is a private tool.\nYou don't have permission to use it.\n{LINE}\n👉 To get VIP access, contact {OWNER_NAME}.\n{LINE}</pre>"
     bot.reply_to(message, text, parse_mode='HTML', reply_markup=result_menu())
 
 def delete_message_later(chat_id, message_id, delay=60):
@@ -195,12 +194,8 @@ def delete_message_later(chat_id, message_id, delay=60):
 def show_admin_panel(message):
     bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
 
-@bot.callback_query_handler(func=lambda call: call.data.startswith("adm_") or call.data.startswith("api_") or call.data == "contact_owner")
+@bot.callback_query_handler(func=lambda call: call.data.startswith("adm_") or call.data.startswith("api_"))
 def admin_callbacks(call):
-    if call.data == "contact_owner":
-        bot.answer_callback_query(call.id, "Please message the Admin directly for support!", show_alert=True)
-        return
-
     if str(call.from_user.id) != YOUR_CHAT_ID: return
 
     action = call.data.split("_")[1]
@@ -287,7 +282,7 @@ def process_addcredit(message):
         if current == "UNLIMITED": current = 0
         update_user_credits(target_id, current + amount)
         bot.reply_to(message, f"<pre>✅ Added {amount} credits to {target_id}.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-        try: bot.send_message(target_id, f"<pre>🎉 You received {amount} credits from Admin!</pre>", parse_mode='HTML')
+        try: bot.send_message(target_id, f"<pre>🎉 You received {amount} credits from {OWNER_NAME}!</pre>", parse_mode='HTML')
         except: pass
     except: bot.reply_to(message, "<pre>❌ Invalid format. Use: 123456789 50</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
@@ -605,9 +600,10 @@ def process_api_request(message, query_type, apis):
         cursor.execute("SELECT COUNT(*) FROM search_history WHERE query_type='TG_LOOKUP' AND timestamp LIKE ?", (f"{today_str}%",))
         today_count = cursor.fetchone()[0]
         
+        # YAHAN BY OSAMA LIKHA HAI
         report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY  : {display_query}\nTYPE   : {query_type}\n{LINE}\n"
         report += "\n\n".join(all_api_data)
-        report += f"\n{LINE}\nBy : {OWNER_NAME}\n"
+        report += f"\n{LINE}\nBy : Osama\n"
         if query_type == "TG_LOOKUP":
             report += f"📊 Today's Searches: {today_count}\n"
         report += f"{LINE}\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
@@ -671,4 +667,3 @@ if __name__ == "__main__":
     while True:
         try: bot.polling(none_stop=True, timeout=60)
         except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
-
