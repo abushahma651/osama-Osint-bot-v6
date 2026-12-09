@@ -20,7 +20,7 @@ try:
     OWNER_INFO = bot.get_chat(YOUR_CHAT_ID)
     OWNER_NAME = OWNER_INFO.first_name
 except:
-    OWNER_NAME = "NERD"
+    OWNER_NAME = "Admin"
 
 # DATABASE SETUP (Credits save rakhne ke liye)
 conn = sqlite3.connect("nerd_vip.db", check_same_thread=False)
@@ -55,7 +55,7 @@ ALLOWED_USERS = [
 ]
 
 # --- APIS ---
-# SIRF TUMHARI NAYI API RAKHI HAI
+# SIRF TUMHARI NAYI API RAKHI HAI (Mobile ke liye)
 MOBILE_APIS = [
     {"name": "RECORD 1", "url": "https://dark-info.site/test/api.php?key=Dark-info%3F008&num={}"}
 ]
@@ -176,11 +176,12 @@ def api_settings_menu():
 
 def result_menu():
     markup = types.InlineKeyboardMarkup()
-    markup.add(types.InlineKeyboardButton(f"👨‍💻 Contact Developer ({OWNER_NAME})", url=f"tg://user?id={YOUR_CHAT_ID}"))
+    # NAYA FIX: Privacy error se bachne ke liye simple callback button
+    markup.add(types.InlineKeyboardButton("👨‍💻 Contact Owner", callback_data="contact_owner"))
     return markup
 
 def send_access_denied(message):
-    text = f"<pre>{LINE}\n❌ ACCESS DENIED\n{LINE}\nSTATUS  : RESTRICTED\nREASON  : INSUFFICIENT CLEARANCE\n\nThis is a private tool.\nYou don't have permission to use it.\n{LINE}\n👉 To get VIP access, contact {OWNER_NAME}.\n{LINE}</pre>"
+    text = f"<pre>{LINE}\n❌ ACCESS DENIED\n{LINE}\nSTATUS  : RESTRICTED\nREASON  : INSUFFICIENT CLEARANCE\n\nThis is a private tool.\nYou don't have permission to use it.\n{LINE}\n👉 To get VIP access, contact Admin.\n{LINE}</pre>"
     bot.reply_to(message, text, parse_mode='HTML', reply_markup=result_menu())
 
 def delete_message_later(chat_id, message_id, delay=60):
@@ -189,12 +190,17 @@ def delete_message_later(chat_id, message_id, delay=60):
     except: pass
 
 
+
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
     bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
 
-@bot.callback_query_handler(func=lambda call: call.data.startswith("adm_") or call.data.startswith("api_"))
+@bot.callback_query_handler(func=lambda call: call.data.startswith("adm_") or call.data.startswith("api_") or call.data == "contact_owner")
 def admin_callbacks(call):
+    if call.data == "contact_owner":
+        bot.answer_callback_query(call.id, "Please message the Admin directly for support!", show_alert=True)
+        return
+
     if str(call.from_user.id) != YOUR_CHAT_ID: return
 
     action = call.data.split("_")[1]
@@ -281,7 +287,7 @@ def process_addcredit(message):
         if current == "UNLIMITED": current = 0
         update_user_credits(target_id, current + amount)
         bot.reply_to(message, f"<pre>✅ Added {amount} credits to {target_id}.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-        try: bot.send_message(target_id, f"<pre>🎉 You received {amount} credits from {OWNER_NAME}!</pre>", parse_mode='HTML')
+        try: bot.send_message(target_id, f"<pre>🎉 You received {amount} credits from Admin!</pre>", parse_mode='HTML')
         except: pass
     except: bot.reply_to(message, "<pre>❌ Invalid format. Use: 123456789 50</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
@@ -317,7 +323,7 @@ def send_welcome(message):
     image_url = "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80"
     text = f"<pre>╔══════════════════════════════╗\n║      PRIVATE OSINT TOOL      ║\n╚══════════════════════════════╝\n"
     text += f"👋 Welcome!\n{LINE}\n👤 NAME    : {message.from_user.first_name}\n🆔 USER ID : {user_id}\n💳 CREDITS : {credits}\n"
-    text += f"{LINE}\n🚧 NOTE: ALL APIs ARE ACTIVE.\n{LINE}\n🔒 VIP Access required for searching.\n👑 OWNER — {OWNER_NAME} (@OSMIUM_9)\n{LINE}</pre>"
+    text += f"{LINE}\n🚧 NOTE: ALL APIs ARE ACTIVE.\n{LINE}\n🔒 VIP Access required for searching.\n👑 OWNER — {OWNER_NAME}\n{LINE}</pre>"
     bot.send_photo(message.chat.id, image_url, caption=text, parse_mode='HTML', reply_markup=main_menu(user_id))
 
 @bot.message_handler(func=lambda message: message.text in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code"])
@@ -330,7 +336,7 @@ def static_menus(message):
     user_id = str(message.from_user.id)
     
     if message.text == "📖 How to Use":
-        text = f"<pre>📖 SYSTEM MANUAL\n{LINE}\n[1] Select a feature from the menu.\n[2] Send the required info.\n[3] Cost: 1 credit per success.\n[4] Use Daily Claim for free credits.\n[5] Reports auto-delete in 60s.\n{LINE}\nSUPPORT: @OSMIUM_9</pre>"
+        text = f"<pre>📖 SYSTEM MANUAL\n{LINE}\n[1] Select a feature from the menu.\n[2] Send the required info.\n[3] Cost: 1 credit per success.\n[4] Use Daily Claim for free credits.\n[5] Reports auto-delete in 60s.\n{LINE}\nSUPPORT: {OWNER_NAME}</pre>"
         bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id))
     elif message.text == "🛒 Buy Credits":
         text = f"<pre>🛒 BUY CREDITS\n{LINE}\nStatus : AVAILABLE\nMethod : Manual Contact\n{LINE}\n👉 Click the button below to message {OWNER_NAME}.</pre>"
@@ -381,6 +387,7 @@ def process_redeem(msg):
         del REDEEM_CODES[code]
         bot.reply_to(msg, f"<pre>🎉 CODE REDEEMED\n{LINE}\n+{amount} CREDITS\nBALANCE : {get_user_credits(user_id)}\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+
 
 
 
@@ -600,7 +607,7 @@ def process_api_request(message, query_type, apis):
         
         report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY  : {display_query}\nTYPE   : {query_type}\n{LINE}\n"
         report += "\n\n".join(all_api_data)
-        report += f"\n{LINE}\nBy : {OWNER_NAME} (@OSMIUM_9)\n"
+        report += f"\n{LINE}\nBy : {OWNER_NAME}\n"
         if query_type == "TG_LOOKUP":
             report += f"📊 Today's Searches: {today_count}\n"
         report += f"{LINE}\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
@@ -664,6 +671,4 @@ if __name__ == "__main__":
     while True:
         try: bot.polling(none_stop=True, timeout=60)
         except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
-
-
 
