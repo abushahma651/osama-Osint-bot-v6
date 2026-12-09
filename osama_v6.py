@@ -190,6 +190,7 @@ def delete_message_later(chat_id, message_id, delay=60):
     except: pass
 
 
+
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
     bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
@@ -384,6 +385,10 @@ def process_redeem(msg):
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
 
+
+
+
+
 @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🔓 [UNLOCKED] 🧠 TG → NUMBER")
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
@@ -515,6 +520,11 @@ def process_api_request(message, query_type, apis):
             }
             # TIMEOUT 8 SECONDS
             res = requests.get(url, headers=headers, timeout=8)
+            
+            # DEBUG PRINTS
+            print(f"\n[DEBUG] API: {api['name']}")
+            print(f"[DEBUG] URL: {url}")
+            print(f"[DEBUG] Status: {res.status_code} | Response: {str(res.text)[:200]}\n")
             
             if res.status_code == 200:
                 try:
@@ -653,4 +663,3 @@ if __name__ == "__main__":
     while True:
         try: bot.polling(none_stop=True, timeout=60)
         except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
-
