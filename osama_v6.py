@@ -18,6 +18,7 @@ bot = telebot.TeleBot(BOT_TOKEN)
 OWNER_NAME = "Osama"
 PAID_USER_ID = "8531478548" 
 
+# DATABASE SETUP
 conn = sqlite3.connect("nerd_vip.db", check_same_thread=False)
 cursor = conn.cursor()
 cursor.execute("CREATE TABLE IF NOT EXISTS user_data (user_id TEXT PRIMARY KEY, credits INTEGER, last_claim REAL)")
@@ -100,7 +101,7 @@ def generate_code(length=8):
 
 def main_menu(user_id):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    # NAYA CLEAN MENU (2 Rows)
+    # CLEAN MENU
     markup.row(get_btn_name("MOBILE", "📱 NUM LOOKUP"), get_btn_name("AADHAAR", "🆔 AADHAAR INFO"))
     markup.row(get_btn_name("VEHICLE_INFO", "🚗 VEHICLE INFO"), get_btn_name("FAMILY", "👨‍👩‍👧 AADHAAR FAMILY"))
     markup.row("🔓 [UNLOCKED] 🧠 TG → NUMBER") 
@@ -152,6 +153,7 @@ def delete_message_later(chat_id, message_id, delay=60):
     time.sleep(delay)
     try: bot.delete_message(chat_id, message_id)
     except: pass
+
 
 
 
@@ -352,6 +354,7 @@ def process_redeem(msg):
 
 
 
+
 @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🔓 [UNLOCKED] 🧠 TG → NUMBER")
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
@@ -504,13 +507,13 @@ def process_api_request(message, query_type, apis):
                         rate_limit_hit = True
                         break
 
+                    # TG LOOKUP PARSING
                     if query_type == "TG_LOOKUP" and isinstance(data, dict) and data.get("status") == "success":
                         tg_data = data.get("data", {})
                         owner_num = tg_data.get("Owner\u2260Num", tg_data.get("Owner≠Num", "N/A"))
                         tg_id = tg_data.get("TG -ID", tg_data.get("TG -ID", "N/A"))
                         country = tg_data.get("Country", "N/A")
                         
-                        # STRICT PROTECTION CHECK ON RESULT
                         if user_id != YOUR_CHAT_ID:
                             if str(owner_num) in PROTECTED_NUMBERS or str(tg_id) in PROTECTED_CHAT_IDS:
                                 ACTIVE_STATES[user_id] = None
@@ -524,15 +527,16 @@ def process_api_request(message, query_type, apis):
                         
                         formatted = f"--- RECORD {record_counter} ---\n"
                         formatted += f"📱 Owner Number : {owner_num}\n"
-                        formatted += f"🆔 Telegram ID  : {tg_id}\n"
+                        # TG ID FIX: If N/A, show query ID
+                        formatted += f"🆔 Telegram ID  : {tg_id if tg_id != 'N/A' else query}\n"
                         formatted += f"🌍 Country      : {country}\n"
                         
                         all_api_data.append(formatted)
                         found_any = True
                         record_counter += 1
                         
+                    # VEHICLE PARSING
                     elif query_type == "VEHICLE_INFO" and isinstance(data, dict):
-                        # NAYA LOGIC: Altaf API ka data parse karna
                         fields = data.get("result", {}).get("fields", {})
                         if fields:
                             formatted = f"--- RECORD {record_counter} ---\n"
@@ -547,8 +551,8 @@ def process_api_request(message, query_type, apis):
                             found_any = True
                             record_counter += 1
                             
+                    # AADHAAR PARSING
                     elif query_type == "AADHAAR" and isinstance(data, dict):
-                        # NAYA LOGIC: Aadhaar data with family relations
                         records = data.get("result", {}).get("records", [])
                         for record in records:
                             formatted = f"--- RECORD {record_counter} ---\n"
@@ -566,8 +570,8 @@ def process_api_request(message, query_type, apis):
                             found_any = True
                             record_counter += 1
                             
+                    # FAMILY PARSING
                     elif query_type == "FAMILY" and isinstance(data, dict):
-                        # NAYA LOGIC: Family data parse karna
                         fields = data.get("result", {}).get("fields", {})
                         if fields:
                             formatted = f"--- RECORD {record_counter} ---\n"
@@ -575,7 +579,6 @@ def process_api_request(message, query_type, apis):
                             formatted += f"🏠 Address: {fields.get('full_address', 'N/A')}\n"
                             formatted += f"👥 Family Count: {fields.get('family_count', 'N/A')}\n"
                             
-                            # Loop through members
                             for i in range(1, int(fields.get('family_count', 1)) + 1):
                                 suffix = "" if i == 1 else f"_{i}"
                                 name = fields.get(f'name{suffix}', 'N/A')
@@ -584,6 +587,30 @@ def process_api_request(message, query_type, apis):
                                 if name != 'N/A':
                                     formatted += f"👤 Member {i}: {name} ({status})\n"
                             
+                            all_api_data.append(formatted)
+                            found_any = True
+                            record_counter += 1
+                            
+                    # MOBILE PARSING (Clean format)
+                    elif query_type == "MOBILE" and isinstance(data, dict) and data.get("status") == "success":
+                        details = data.get("data", {}).get("Main\u2260details", {}).get("Details", [])
+                        for record in details:
+                            formatted = f"--- RECORD {record_counter} ---\n"
+                            formatted += f"👤 Name: {record.get('Full Name', 'N/A')}\n"
+                            formatted += f"👨 Father: {record.get('Father\\'s Name', 'N/A')}\n"
+                            formatted += f"📱 Mobile: {record.get('Mobile', 'N/A')}\n"
+                            
+                            # Show alternate mobiles if any
+                            alt_mobiles = []
+                            for k, v in record.items():
+                                if k.startswith("Mobile ") and v and v != 'N/A':
+                                    alt_mobiles.append(str(v))
+                            if alt_mobiles:
+                                formatted += f"📞 Alt Mobiles: {', '.join(alt_mobiles[:3])}\n" # Max 3
+                                
+                            formatted += f"🆔 Aadhaar: {record.get('Document Number', 'N/A')}\n"
+                            formatted += f"🌍 Region: {record.get('Network / Region', 'N/A')}\n"
+                            formatted += f"🏠 Address: {record.get('Adres', 'N/A')}\n"
                             all_api_data.append(formatted)
                             found_any = True
                             record_counter += 1
@@ -672,21 +699,4 @@ app = Flask(__name__)
 def home(): return "PRIVATE OSINT Bot Running!"
 
 def run_web():
-    try: app.run(host='0.0.0.0', port=int(os.environ.get("PORT", 8080)))
-    except Exception as e: print(f"Web error: {e}")
-
-if __name__ == "__main__":
-    print("Starting bot...")
-    threading.Thread(target=run_web, daemon=True).start()
-    
-    try: 
-        bot.remove_webhook()
-        time.sleep(2) 
-    except: 
-        pass
-        
-    while True:
-        try: bot.polling(none_stop=True, timeout=60)
-        except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
-
-
+    try: app.run(host='0.0.0.0', port=int(os.environ.get("
