@@ -140,7 +140,6 @@ def delete_message_later(chat_id, message_id, delay=60):
     try: bot.delete_message(chat_id, message_id)
     except: pass
 
-
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
     bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
@@ -258,6 +257,7 @@ def process_remove(message):
     else: bot.reply_to(message, "<pre>⚠️ User not found.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
 
+
 @bot.message_handler(commands=['start'])
 def send_welcome(message):
     user_id = str(message.from_user.id)
@@ -333,15 +333,12 @@ def prompt_search(message):
     if ACTIVE_STATES.get(user_id) == "SEARCHING":
         return bot.reply_to(message, "<pre>⚠️ Please wait, your previous search is still processing...</pre>", parse_mode='HTML')
     ACTIVE_STATES[user_id] = "AWAITING_INPUT"
-
     def is_off(key):
         if not API_STATUS.get(key, True):
             bot.reply_to(message, f"<pre>{LINE}\n🚫 FEATURE CURRENTLY OFF\n{LINE}\nThe Admin has temporarily disabled this feature.\nMaintenance is on, soon it will be active.\nPlease try another feature.\n{LINE}</pre>", parse_mode='HTML')
             return True
         return False
-
     bot.clear_step_handler_by_chat_id(message.chat.id)
-
     if "NUM LOOKUP" in btn_text:
         if is_off("MOBILE"): return
         text = f"<pre>📱 MOBILE SEARCH\n{LINE}\nSend Mobile Number with +91 (e.g., +919876543210):</pre>"
@@ -362,13 +359,14 @@ def prompt_search(message):
         if is_off("TG_LOOKUP"): return
         text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches.</i></pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
-        def process_api_request(message, query_type, apis):
+
+
+def process_api_request(message, query_type, apis):
     user_id = str(message.from_user.id)
     user_name = message.from_user.first_name if message.from_user.first_name else "Unknown User"
     if not is_authorized(user_id): return send_access_denied(message)
     if BOT_STATUS["maintenance"] and user_id != YOUR_CHAT_ID:
         return bot.reply_to(message, f"<pre>{LINE}\n🚧 BOT UNDER MAINTENANCE 🚧\n{LINE}\nPlease try again later.\n{LINE}</pre>", parse_mode='HTML')
-
     query = message.text.strip()
     if query.startswith('/') or query.startswith("✅") or query.startswith("🔴") or query.startswith("🧠") or query in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code", "👑 ADMIN PANEL"]:
         if query.startswith("✅") or query.startswith("🔴") or query.startswith("🧠"):
@@ -378,13 +376,11 @@ def prompt_search(message):
             ACTIVE_STATES[user_id] = None
             bot.clear_step_handler(message)
         return
-
     if user_id != YOUR_CHAT_ID and user_id != PAID_USER_ID:
         credits = get_user_credits(user_id)
         if credits < 1:
             ACTIVE_STATES[user_id] = None
             return bot.reply_to(message, "<pre>❌ ERROR: INSUFFICIENT CREDITS.\nYou need 1 credit to search.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
-
     if query_type == "MOBILE":
         clean_num = query.replace("+91", "").replace(" ", "")
         if clean_num in HONEYPOT_NUMBERS:
@@ -442,30 +438,25 @@ def prompt_search(message):
             if clean_query in PROTECTED_CHAT_IDS:
                 ACTIVE_STATES[user_id] = None
                 return bot.reply_to(message, "<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
-
     formatted_query = query
     if query_type == "MOBILE":
         formatted_query = query.replace("+91", "").replace(" ", "")
         if len(formatted_query) == 10: formatted_query = "91" + formatted_query
-
     msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING {query_type}:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
     display_query = query
     if query_type == "TG_LOOKUP":
         if query.startswith("@"): display_query = f"{query} (Username)"
         elif query.isdigit(): display_query = f"{query} (Telegram ID)"
         else: display_query = f"{query} (Link/Other)"
-
     if user_id not in SEARCH_HISTORY: SEARCH_HISTORY[user_id] = []
     SEARCH_HISTORY[user_id].append(f"{query_type} : {query}")
     t = time.strftime("%Y-%m-%d %H:%M:%S")
     cursor.execute("INSERT INTO search_history (user_id, user_name, query_type, query_data, timestamp) VALUES (?, ?, ?, ?, ?)", (user_id, user_name, query_type, display_query, t))
     conn.commit()
-
     found_any = False
     all_api_data = []
     rate_limit_hit = False
     record_counter = 1
-
     for api in apis:
         if not API_STATUS.get(query_type, True): break
         try:
@@ -474,11 +465,9 @@ def prompt_search(message):
             url = api["url"].format(final_url_query)
             headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36', 'Accept': 'application/json'}
             res = requests.get(url, headers=headers, timeout=25)
-
             if res.status_code == 200:
                 try: data = res.json()
                 except Exception: data = res.text
-
                 if isinstance(data, dict) or isinstance(data, list):
                     response_str = str(data).lower()
                     if any(x in response_str for x in ["limit reached", "maximum limit", "exceeded", "quota", "max limit"]):
@@ -541,11 +530,9 @@ def prompt_search(message):
                         all_api_data.append(f"--- RECORD {record_counter} ---\n{str(data)[:2000]}"); found_any = True; record_counter += 1
         except Exception as e:
             print(f"API ERROR ({api['name']}): {e}")
-
     if rate_limit_hit and not found_any:
         ACTIVE_STATES[user_id] = None
         return bot.edit_message_text(text=f"<pre>🚫 RATE LIMIT REACHED\n{LINE}\nTARGET : {display_query}\nSTATUS : Today's search limit reached for this feature.\n\n👉 Please try again tomorrow.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
-
     if found_any:
         if user_id != YOUR_CHAT_ID and user_id != PAID_USER_ID:
             current_credits = get_user_credits(user_id)
@@ -605,4 +592,3 @@ if __name__ == "__main__":
     while True:
         try: bot.polling(none_stop=True, timeout=60)
         except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
-
