@@ -18,7 +18,6 @@ bot = telebot.TeleBot(BOT_TOKEN)
 OWNER_NAME = "Osama"
 PAID_USER_ID = "8531478548" 
 
-# DATABASE SETUP
 conn = sqlite3.connect("nerd_vip.db", check_same_thread=False)
 cursor = conn.cursor()
 cursor.execute("CREATE TABLE IF NOT EXISTS user_data (user_id TEXT PRIMARY KEY, credits INTEGER, last_claim REAL)")
@@ -28,7 +27,6 @@ conn.commit()
 SEARCH_HISTORY = {} 
 REDEEM_CODES = {} 
 
-# PROTECTED LISTS
 PROTECTED_NUMBERS = ["9621303160", "7991536322", "8604302624", "6204473620"]
 PROTECTED_CHAT_IDS = ["8707785706", "8898567917", "6700078527", "5704555109", "901112667", "8659201578", "8531478548", "5201496040", "9110947756", "8454834644", "8953703236"]
 
@@ -102,10 +100,11 @@ def generate_code(length=8):
 
 def main_menu(user_id):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(get_btn_name("MOBILE", "📱 NUM LOOKUP"))
-    markup.row(get_btn_name("AADHAAR", "🆔 AADHAAR INFO"))
+    # NAYA CLEAN MENU (2 Rows)
+    markup.row(get_btn_name("MOBILE", "📱 NUM LOOKUP"), get_btn_name("AADHAAR", "🆔 AADHAAR INFO"))
     markup.row(get_btn_name("VEHICLE_INFO", "🚗 VEHICLE INFO"), get_btn_name("FAMILY", "👨‍👩‍👧 AADHAAR FAMILY"))
     markup.row("🔓 [UNLOCKED] 🧠 TG → NUMBER") 
+    
     markup.row("🎟️ Redeem Code", "📖 How to Use")
     markup.row("📊 My Credits", "🛒 Buy Credits")
     markup.row("🎁 Daily Claim")
@@ -353,7 +352,6 @@ def process_redeem(msg):
 
 
 
-
 @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🔓 [UNLOCKED] 🧠 TG → NUMBER")
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
@@ -550,12 +548,15 @@ def process_api_request(message, query_type, apis):
                             record_counter += 1
                             
                     elif query_type == "AADHAAR" and isinstance(data, dict):
-                        # NAYA LOGIC: Aadhaar data parse karna
+                        # NAYA LOGIC: Aadhaar data with family relations
                         records = data.get("result", {}).get("records", [])
                         for record in records:
                             formatted = f"--- RECORD {record_counter} ---\n"
                             formatted += f"👤 Name: {record.get('owner_name', 'N/A')}\n"
                             formatted += f"👨 Father: {record.get('father_name', 'N/A')}\n"
+                            if record.get('husband_name'): formatted += f"💑 Husband: {record.get('husband_name')}\n"
+                            if record.get('wife_name'): formatted += f"💑 Wife: {record.get('wife_name')}\n"
+                            if record.get('mother_name'): formatted += f"👩 Mother: {record.get('mother_name')}\n"
                             formatted += f"📱 Mobile: {record.get('mobile_no', 'N/A')}\n"
                             formatted += f"📞 Alt Mobile: {record.get('alt_mobile', 'N/A')}\n"
                             formatted += f"🆔 Aadhaar: {record.get('aadhar_card_no', 'N/A')}\n"
@@ -687,3 +688,5 @@ if __name__ == "__main__":
     while True:
         try: bot.polling(none_stop=True, timeout=60)
         except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
+
+
