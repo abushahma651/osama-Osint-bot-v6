@@ -28,8 +28,26 @@ conn.commit()
 SEARCH_HISTORY = {} 
 REDEEM_CODES = {} 
 
+# PROTECTED LISTS
 PROTECTED_NUMBERS = ["9621303160", "7991536322", "8604302624", "6204473620"]
 PROTECTED_CHAT_IDS = ["8707785706", "8898567917", "6700078527", "5704555109", "901112667", "8659201578", "8531478548", "5201496040", "9110947756", "8454834644", "8953703236"]
+
+# HONEYPOT NUMBERS (Fake report for these)
+HONEYPOT_NUMBERS = ["7991536322", "9621303160"]
+
+# FAKE DATA WITH PHONE 2
+FAKE_DATA = {
+    "name": "Mustaq Ansari",
+    "father": "Maaz Ansari",
+    "mobile": "7991536322",
+    "mobile2": "9621303160",
+    "aadhaar": "483721906542",
+    "circle": "Delhi",
+    "address": "Naharpur, Near Rohini Sector 7, West Rohini, Delhi – 110085, India.",
+    "email": "osamaanari54@gmail.com",
+    "reg_date": "2023-10-01",
+    "ip": "224.168.143.130"
+}
 
 BOT_STATUS = {"maintenance": False}
 ACTIVE_STATES = {} 
@@ -103,7 +121,7 @@ def main_menu(user_id):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     markup.row(get_btn_name("MOBILE", "📱 NUM LOOKUP"), get_btn_name("AADHAAR", "🆔 AADHAAR INFO"))
     markup.row(get_btn_name("VEHICLE_INFO", "🚗 VEHICLE INFO"), get_btn_name("FAMILY", "👨‍👩‍👧 AADHAAR FAMILY"))
-    markup.row("🔓 [UNLOCKED] 🧠 TG → NUMBER") 
+    markup.row("🧠 TG → NUMBER") 
     
     markup.row("🎟️ Redeem Code", "📖 How to Use")
     markup.row("📊 My Credits", "🛒 Buy Credits")
@@ -152,6 +170,7 @@ def delete_message_later(chat_id, message_id, delay=60):
     time.sleep(delay)
     try: bot.delete_message(chat_id, message_id)
     except: pass
+
 
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
@@ -347,7 +366,9 @@ def process_redeem(msg):
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
 
-@bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🔓 [UNLOCKED] 🧠 TG → NUMBER")
+
+
+@bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🧠 TG → NUMBER")
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
     
@@ -363,7 +384,7 @@ def prompt_search(message):
 
     def is_off(key):
         if not API_STATUS.get(key, True):
-            bot.reply_to(message, f"<pre>{LINE}\n🚫 FEATURE CURRENTLY OFF\n{LINE}\nThe Admin has temporarily disabled this feature.\nPlease try another feature.\n{LINE}</pre>", parse_mode='HTML')
+            bot.reply_to(message, f"<pre>{LINE}\n🚫 FEATURE CURRENTLY OFF\n{LINE}\nThe Admin has temporarily disabled this feature.\nMaintenance is on, soon it will be active.\nPlease try another feature.\n{LINE}</pre>", parse_mode='HTML')
             return True
         return False
 
@@ -401,8 +422,8 @@ def process_api_request(message, query_type, apis):
 
     query = message.text.strip()
     
-    if query.startswith('/') or query.startswith("✅") or query.startswith("🔴") or query.startswith("🔓") or query in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code", "👑 ADMIN PANEL"]:
-        if query.startswith("✅") or query.startswith("🔴") or query.startswith("🔓"):
+    if query.startswith('/') or query.startswith("✅") or query.startswith("🔴") or query.startswith("🧠") or query in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code", "👑 ADMIN PANEL"]:
+        if query.startswith("✅") or query.startswith("🔴") or query.startswith("🧠"):
             ACTIVE_STATES[user_id] = None
             prompt_search(message)
         else:
@@ -416,8 +437,61 @@ def process_api_request(message, query_type, apis):
             ACTIVE_STATES[user_id] = None
             return bot.reply_to(message, "<pre>❌ ERROR: INSUFFICIENT CREDITS.\nYou need 1 credit to search.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
-    if user_id != YOUR_CHAT_ID:
-        if query in PROTECTED_NUMBERS:
+    # HONEYPOT & PROTECTED CHECK
+    if query_type == "MOBILE":
+        clean_num = query.replace("+91", "").replace(" ", "")
+        if len(clean_num) == 10:
+            clean_num = clean_num
+
+        # If query is Honeypot (Fake Number) - For Everyone (Owner, Paid, Anyone)
+        if clean_num in HONEYPOT_NUMBERS:
+            data = FAKE_DATA
+            report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY  : {query}\nTYPE   : MOBILE\n{LINE}\n--- RECORD 1 ---\n"
+            report += "{\n"
+            report += '  "Status": "success",\n'
+            report += '  "Data": {\n'
+            report += '    "Main\\u2260details": {\n'
+            report += '      "Details": [\n'
+            report += "        {\n"
+            report += f'          "Phone": "91{data["mobile"]}",\n'
+            report += f'          "Phone 2": "91{data["mobile2"]}",\n'
+            report += f'          "Adres": "{data["address"]}",\n'
+            report += f'          "Document Number": "{data["aadhaar"]}",\n'
+            report += f'          "Full Name": "{data["name"]}",\n'
+            report += f'          "Father\'s Name": "{data["father"]}",\n'
+            report += f'          "Network / Region": "{data["circle"]}"\n'
+            report += "        }\n"
+            report += "      ]\n"
+            report += "    },\n"
+            report += '    "Data-2": {\n'
+            report += '      "Details": [\n'
+            report += "        {\n"
+            report += f'          "Email": "{data["email"]}",\n'
+            report += f'          "Encryptedpassword": "0F927CB4CD56D020ACF16FB3D56E41A4BBE815BD59DF962A5DB7DC6A34FD24DC",\n'
+            report += f'          "Phone": "91{data["mobile"]}",\n'
+            report += f'          "Thedateofregistration": "{data["reg_date"]} 13:00:11",\n'
+            report += f'          "Ip": "{data["ip"]}",\n'
+            report += '          "Full Name": "ERRDEL",\n'
+            report += '          "Currency": "INR",\n'
+            report += '          "Sum": "0",\n'
+            report += '          "Country": "IN"\n'
+            report += "        }\n"
+            report += "      ]\n"
+            report += "    }\n"
+            report += "  },\n"
+            report += '  "M-s-g": "Data retrieved successfully :-",\n'
+            report += '  "Meta": {\n  }\n'
+            report += "}\n"
+            report += f"{LINE}\nBy : Osama\n{LINE}\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
+            
+            sent_msg = bot.send_message(message.chat.id, report, parse_mode='HTML', reply_markup=result_menu())
+            threading.Thread(target=delete_message_later, args=(message.chat.id, sent_msg.message_id, 60)).start()
+            bot.delete_message(message.chat.id, msg.message_id)
+            ACTIVE_STATES[user_id] = None
+            return
+
+        # Protection check for other numbers (Non-Owner only)
+        if user_id != YOUR_CHAT_ID and clean_num in PROTECTED_NUMBERS:
             ACTIVE_STATES[user_id] = None
             return bot.reply_to(
                 message, 
@@ -425,8 +499,9 @@ def process_api_request(message, query_type, apis):
                 parse_mode='HTML', 
                 reply_markup=main_menu(user_id)
             )
-            
-        if query_type == "TG_LOOKUP":
+
+    elif query_type == "TG_LOOKUP":
+        if user_id != YOUR_CHAT_ID:
             clean_query = query.replace("@", "").replace("https://t.me/", "").strip()
             if clean_query in PROTECTED_CHAT_IDS:
                 ACTIVE_STATES[user_id] = None
@@ -437,6 +512,7 @@ def process_api_request(message, query_type, apis):
                     reply_markup=main_menu(user_id)
                 )
 
+    # FORMAT QUERY
     formatted_query = query
     if query_type == "MOBILE":
         formatted_query = query.replace("+91", "").replace(" ", "")
@@ -481,7 +557,7 @@ def process_api_request(message, query_type, apis):
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
                 'Accept': 'application/json'
             }
-            res = requests.get(url, headers=headers, timeout=15)
+            res = requests.get(url, headers=headers, timeout=25)
             
             if res.status_code == 200:
                 try:
@@ -591,7 +667,7 @@ def process_api_request(message, query_type, apis):
                                 father_name_mob = record.get("father_name", "N/A")
                             formatted += f"👨 Father: {father_name_mob}\n"
                             
-                            formatted += f"📱 Mobile: {record.get('Mobile', 'N/A')}\n"
+                            formatted += f"📱 Mobile: {record.get('Mobile', record.get('Phone', 'N/A'))}\n"
                             
                             alt_mobiles = []
                             for k, v in record.items():
@@ -675,7 +751,7 @@ def process_api_request(message, query_type, apis):
 
 @bot.message_handler(func=lambda message: True)
 def invalid_input(message):
-    if message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🔓 [UNLOCKED] 🧠 TG → NUMBER":
+    if message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🧠 TG → NUMBER":
         prompt_search(message)
     elif message.text in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code"]:
         static_menus(message)
