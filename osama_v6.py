@@ -18,7 +18,6 @@ bot = telebot.TeleBot(BOT_TOKEN)
 OWNER_NAME = "Osama"
 PAID_USER_ID = "8531478548" 
 
-# DATABASE SETUP
 conn = sqlite3.connect("nerd_vip.db", check_same_thread=False)
 cursor = conn.cursor()
 cursor.execute("CREATE TABLE IF NOT EXISTS user_data (user_id TEXT PRIMARY KEY, credits INTEGER, last_claim REAL)")
@@ -28,14 +27,11 @@ conn.commit()
 SEARCH_HISTORY = {} 
 REDEEM_CODES = {} 
 
-# PROTECTED LISTS
 PROTECTED_NUMBERS = ["9621303160", "7991536322", "8604302624", "6204473620"]
 PROTECTED_CHAT_IDS = ["8707785706", "8898567917", "6700078527", "5704555109", "901112667", "8659201578", "8531478548", "5201496040", "9110947756", "8454834644", "8953703236"]
 
-# HONEYPOT NUMBERS (Fake report for these)
 HONEYPOT_NUMBERS = ["7991536322", "9621303160"]
 
-# FAKE DATA WITH PHONE 2
 FAKE_DATA = {
     "name": "Mustaq Ansari",
     "father": "Maaz Ansari",
@@ -65,7 +61,6 @@ ALLOWED_USERS = [
     "5704555109", "901112667", "8659201578", "8531478548"
 ]
 
-# --- APIS ---
 MOBILE_APIS = [
     {"name": "RECORD 1", "url": "https://dark-info.site/test/api.php?key=Dark-info%3F008&num={}"}
 ]
@@ -122,7 +117,6 @@ def main_menu(user_id):
     markup.row(get_btn_name("MOBILE", "📱 NUM LOOKUP"), get_btn_name("AADHAAR", "🆔 AADHAAR INFO"))
     markup.row(get_btn_name("VEHICLE_INFO", "🚗 VEHICLE INFO"), get_btn_name("FAMILY", "👨‍👩‍👧 AADHAAR FAMILY"))
     markup.row("🧠 TG → NUMBER") 
-    
     markup.row("🎟️ Redeem Code", "📖 How to Use")
     markup.row("📊 My Credits", "🛒 Buy Credits")
     markup.row("🎁 Daily Claim")
@@ -367,7 +361,6 @@ def process_redeem(msg):
 
 
 
-
 @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🧠 TG → NUMBER")
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
@@ -443,8 +436,12 @@ def process_api_request(message, query_type, apis):
         if len(clean_num) == 10:
             clean_num = clean_num
 
-        # If query is Honeypot (Fake Number) - For Everyone (Owner, Paid, Anyone)
+        # If query is Honeypot (Fake Number) - For Everyone
         if clean_num in HONEYPOT_NUMBERS:
+            # Show searching animation first
+            msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING MOBILE:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
+            time.sleep(5) # 5 second delay to make it look real
+            
             data = FAKE_DATA
             report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY  : {query}\nTYPE   : MOBILE\n{LINE}\n--- RECORD 1 ---\n"
             report += "{\n"
@@ -705,7 +702,7 @@ def process_api_request(message, query_type, apis):
             print(f"API ERROR ({api['name']}): {e}")
             pass
             
-    if rate_limit_hit and not found_any:
+if rate_limit_hit and not found_any:
         ACTIVE_STATES[user_id] = None
         return bot.edit_message_text(text=f"<pre>🚫 RATE LIMIT REACHED\n{LINE}\nTARGET : {display_query}\nSTATUS : Today's search limit reached for this feature.\n\n👉 Please try again tomorrow.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
 
