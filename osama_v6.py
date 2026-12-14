@@ -15,11 +15,10 @@ BOT_TOKEN = os.environ.get('BOT_TOKEN')
 YOUR_CHAT_ID = str(os.environ.get('CHAT_ID'))
 bot = telebot.TeleBot(BOT_TOKEN)
 
-# --- OWNER & PAID USER ---
 OWNER_NAME = "Osama"
 PAID_USER_ID = "8531478548" 
 
-# DATABASE SETUP (Credits save rakhne ke liye)
+# DATABASE SETUP
 conn = sqlite3.connect("nerd_vip.db", check_same_thread=False)
 cursor = conn.cursor()
 cursor.execute("CREATE TABLE IF NOT EXISTS user_data (user_id TEXT PRIMARY KEY, credits INTEGER, last_claim REAL)")
@@ -29,10 +28,8 @@ conn.commit()
 SEARCH_HISTORY = {} 
 REDEEM_CODES = {} 
 
-# PROTECTED NUMBERS (Jo search nahi ho sakte)
+# PROTECTED LISTS
 PROTECTED_NUMBERS = ["9621303160", "7991536322", "8604302624", "6204473620"]
-
-# PROTECTED CHAT IDs (Jinhe koi nahi dhund sakta, sirf Owner)
 PROTECTED_CHAT_IDS = ["8707785706", "8898567917", "6700078527", "5704555109", "901112667", "8659201578", "8531478548", "5201496040", "9110947756", "8454834644", "8953703236"]
 
 BOT_STATUS = {"maintenance": False}
@@ -46,14 +43,12 @@ API_STATUS = {
     "TG_LOOKUP": True
 }
 
-# ALLOWED USERS (Jinko access hai)
 ALLOWED_USERS = [
     YOUR_CHAT_ID, "8707785706", "8898567917", "6700078527",
     "5704555109", "901112667", "8659201578", "8531478548"
 ]
 
 # --- APIS ---
-# Nayi APIs yahan add ki hain
 MOBILE_APIS = [
     {"name": "RECORD 1", "url": "https://dark-info.site/test/api.php?key=Dark-info%3F008&num={}"}
 ]
@@ -85,7 +80,6 @@ def is_authorized(user_id):
 
 def get_user_credits(user_id):
     user_id = str(user_id)
-    # OWNER AND PAID USER = UNLIMITED
     if user_id == YOUR_CHAT_ID or user_id == PAID_USER_ID: 
         return "UNLIMITED"
     
@@ -159,6 +153,7 @@ def delete_message_later(chat_id, message_id, delay=60):
     time.sleep(delay)
     try: bot.delete_message(chat_id, message_id)
     except: pass
+
 
 
 
@@ -359,7 +354,6 @@ def process_redeem(msg):
 
 
 
-
 @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🔓 [UNLOCKED] 🧠 TG → NUMBER")
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
@@ -429,18 +423,20 @@ def process_api_request(message, query_type, apis):
             ACTIVE_STATES[user_id] = None
             return bot.reply_to(message, "<pre>❌ ERROR: INSUFFICIENT CREDITS.\nYou need 1 credit to search.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
-    # PROTECTED IDENTITY CHECK
-    if query in PROTECTED_NUMBERS:
-        ACTIVE_STATES[user_id] = None
-        return bot.reply_to(message, "<pre>🚫 ERROR: PROTECTED IDENTITY.\nAccess Denied.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
-        
-    # TG LOOKUP PROTECTION
-    if query_type == "TG_LOOKUP":
-        # 1. Check if query is a protected ID (if user entered ID directly)
-        clean_query = query.replace("@", "").replace("https://t.me/", "").strip()
-        if clean_query in PROTECTED_CHAT_IDS:
-            # If user is Owner, allow. Otherwise, block.
-            if user_id != YOUR_CHAT_ID:
+    # PROTECTED IDENTITY CHECK (FOR NON-OWNER)
+    if user_id != YOUR_CHAT_ID:
+        if query in PROTECTED_NUMBERS:
+            ACTIVE_STATES[user_id] = None
+            return bot.reply_to(
+                message, 
+                "<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", 
+                parse_mode='HTML', 
+                reply_markup=main_menu(user_id)
+            )
+            
+        if query_type == "TG_LOOKUP":
+            clean_query = query.replace("@", "").replace("https://t.me/", "").strip()
+            if clean_query in PROTECTED_CHAT_IDS:
                 ACTIVE_STATES[user_id] = None
                 return bot.reply_to(
                     message, 
@@ -448,7 +444,7 @@ def process_api_request(message, query_type, apis):
                     parse_mode='HTML', 
                     reply_markup=main_menu(user_id)
                 )
-        
+
     # FORMAT QUERY
     formatted_query = query
     if query_type == "MOBILE":
@@ -516,12 +512,12 @@ def process_api_request(message, query_type, apis):
                         tg_id = tg_data.get("TG -ID", tg_data.get("TG -ID", "N/A"))
                         country = tg_data.get("Country", "N/A")
                         
-                        # PROTECTION CHECK ON NUMBER FOUND (If user isn't owner and number is in protected list)
+                        # STRICT PROTECTION CHECK ON RESULT
                         if user_id != YOUR_CHAT_ID:
                             if str(owner_num) in PROTECTED_NUMBERS or str(tg_id) in PROTECTED_CHAT_IDS:
                                 ACTIVE_STATES[user_id] = None
                                 return bot.edit_message_text(
-                                    text=f"<pre>🚫 PROTECTED IDENTITY\n{LINE}\nTARGET: {display_query}\nSTATUS: RESTRICTED\n\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", 
+                                    text="<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", 
                                     chat_id=message.chat.id, 
                                     message_id=msg.message_id, 
                                     parse_mode='HTML', 
@@ -537,16 +533,60 @@ def process_api_request(message, query_type, apis):
                         found_any = True
                         record_counter += 1
                         
-                    elif query_type == "VEHICLE_INFO" and isinstance(data, dict) and "vehicle_data" in data:
-                        v_data = data["vehicle_data"]
-                        formatted = f"--- RECORD {record_counter} ---\n"
-                        formatted += f"Name: {v_data.get('owner_name', 'N/A')}\n"
-                        formatted += f"Vehicle: {v_data.get('vehicle_number', 'N/A')}\n"
-                        formatted += f"Model: {v_data.get('maker_model', 'N/A')}\n"
-                        formatted += f"Fuel: {v_data.get('fuel_type', 'N/A')}\n"
-                        all_api_data.append(formatted)
-                        found_any = True
-                        record_counter += 1
+                    elif query_type == "VEHICLE_INFO" and isinstance(data, dict):
+                        # NAYA LOGIC: Altaf API ka data parse karna
+                        fields = data.get("result", {}).get("fields", {})
+                        if fields:
+                            formatted = f"--- RECORD {record_counter} ---\n"
+                            formatted += f"👤 Owner: {fields.get('owner', 'N/A')}\n"
+                            formatted += f"🚗 Vehicle: {fields.get('reg', 'N/A')}\n"
+                            formatted += f"🏎️ Model: {fields.get('make_model', 'N/A')}\n"
+                            formatted += f"⛽ Fuel: {fields.get('fuel', 'N/A')}\n"
+                            formatted += f"📅 Reg Date: {fields.get('reg_date', 'N/A')}\n"
+                            formatted += f"🏠 Address: {fields.get('address', 'N/A')}\n"
+                            formatted += f"🛡️ Insurance: {fields.get('insurance', 'N/A')}\n"
+                            all_api_data.append(formatted)
+                            found_any = True
+                            record_counter += 1
+                            
+                    elif query_type == "AADHAAR" and isinstance(data, dict):
+                        # NAYA LOGIC: Aadhaar data parse karna
+                        records = data.get("result", {}).get("records", [])
+                        for record in records:
+                            formatted = f"--- RECORD {record_counter} ---\n"
+                            formatted += f"👤 Name: {record.get('owner_name', 'N/A')}\n"
+                            formatted += f"👨 Father: {record.get('father_name', 'N/A')}\n"
+                            formatted += f"📱 Mobile: {record.get('mobile_no', 'N/A')}\n"
+                            formatted += f"📞 Alt Mobile: {record.get('alt_mobile', 'N/A')}\n"
+                            formatted += f"🆔 Aadhaar: {record.get('aadhar_card_no', 'N/A')}\n"
+                            formatted += f"🌍 Circle: {record.get('circle', 'N/A')}\n"
+                            formatted += f"🏠 Address: {record.get('address', 'N/A')}\n"
+                            all_api_data.append(formatted)
+                            found_any = True
+                            record_counter += 1
+                            
+                    elif query_type == "FAMILY" and isinstance(data, dict):
+                        # NAYA LOGIC: Family data parse karna
+                        fields = data.get("result", {}).get("fields", {})
+                        if fields:
+                            formatted = f"--- RECORD {record_counter} ---\n"
+                            formatted += f"🆔 Aadhaar: {fields.get('aadhaar_mask', 'N/A')}\n"
+                            formatted += f"🏠 Address: {fields.get('full_address', 'N/A')}\n"
+                            formatted += f"👥 Family Count: {fields.get('family_count', 'N/A')}\n"
+                            
+                            # Loop through members
+                            for i in range(1, int(fields.get('family_count', 1)) + 1):
+                                suffix = "" if i == 1 else f"_{i}"
+                                name = fields.get(f'name{suffix}', 'N/A')
+                                member_id = fields.get(f'member_id{suffix}', 'N/A')
+                                status = fields.get(f'e_kyc_status{suffix}', 'N/A').replace("\\u2705", "✅")
+                                if name != 'N/A':
+                                    formatted += f"👤 Member {i}: {name} ({status})\n"
+                            
+                            all_api_data.append(formatted)
+                            found_any = True
+                            record_counter += 1
+                            
                     else:
                         json_str = json.dumps(data, indent=2)
                         clean_lines = []
@@ -582,7 +622,6 @@ def process_api_request(message, query_type, apis):
         cursor.execute("SELECT COUNT(*) FROM search_history WHERE query_type='TG_LOOKUP' AND timestamp LIKE ?", (f"{today_str}%",))
         today_count = cursor.fetchone()[0]
         
-        # YAHAN BY OSAMA LIKHA HAI
         report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY  : {display_query}\nTYPE   : {query_type}\n{LINE}\n"
         report += "\n\n".join(all_api_data)
         report += f"\n{LINE}\nBy : Osama\n"
