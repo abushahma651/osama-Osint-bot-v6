@@ -15,71 +15,59 @@ BOT_TOKEN = os.environ.get('BOT_TOKEN')
 YOUR_CHAT_ID = str(os.environ.get('CHAT_ID'))
 bot = telebot.TeleBot(BOT_TOKEN)
 
-# DYNAMIC OWNER NAME FETCH
-try:
-    OWNER_INFO = bot.get_chat(YOUR_CHAT_ID)
-    OWNER_NAME = OWNER_INFO.first_name
-except:
-    OWNER_NAME = "Osama"
+# --- OWNER & PAID USER ---
+OWNER_NAME = "Osama"
+PAID_USER_ID = "8531478548" 
 
 # DATABASE SETUP (Credits save rakhne ke liye)
 conn = sqlite3.connect("nerd_vip.db", check_same_thread=False)
 cursor = conn.cursor()
 cursor.execute("CREATE TABLE IF NOT EXISTS user_data (user_id TEXT PRIMARY KEY, credits INTEGER, last_claim REAL)")
-cursor.execute("CREATE TABLE IF NOT EXISTS search_history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, query_type TEXT, query_data TEXT, timestamp TEXT)")
+cursor.execute("CREATE TABLE IF NOT EXISTS search_history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, user_name TEXT, query_type TEXT, query_data TEXT, timestamp TEXT)")
 conn.commit()
 
 SEARCH_HISTORY = {} 
 REDEEM_CODES = {} 
+
+# PROTECTED NUMBERS (Jo search nahi ho sakte)
 PROTECTED_NUMBERS = ["9621303160", "7991536322", "8604302624", "6204473620"]
 
+# PROTECTED CHAT IDs (Jinhe koi nahi dhund sakta, sirf Owner)
+PROTECTED_CHAT_IDS = ["8707785706", "8898567917", "6700078527", "5704555109", "901112667", "8659201578", "8531478548", "5201496040", "9110947756", "8454834644", "8953703236"]
+
 BOT_STATUS = {"maintenance": False}
-ACTIVE_STATES = {} # BUTTON SPAM FIX
+ACTIVE_STATES = {} 
 
 API_STATUS = {
     "MOBILE": True, 
     "AADHAAR": True, 
     "VEHICLE_INFO": True, 
-    "VEHICLE_CHALLAN": True,
-    "RATION": True,
-    "FAMILY": True,
-    "GST": True,
-    "VOTER": True,
+    "FAMILY": True, 
     "TG_LOOKUP": True
 }
 
+# ALLOWED USERS (Jinko access hai)
 ALLOWED_USERS = [
-    YOUR_CHAT_ID,       
-    "8707785706", "8898567917", "6700078527",
-    "5704555109", "901112667", "8659201578","8531478548",
+    YOUR_CHAT_ID, "8707785706", "8898567917", "6700078527",
+    "5704555109", "901112667", "8659201578", "8531478548"
 ]
 
 # --- APIS ---
+# Nayi APIs yahan add ki hain
 MOBILE_APIS = [
     {"name": "RECORD 1", "url": "https://dark-info.site/test/api.php?key=Dark-info%3F008&num={}"}
 ]
 
 AADHAAR_APIS = [
-    {"name": "RECORD 1", "url": "https://api.darknetwork.site/index.php?api=hi_tek&key=key_DarkApiX444&search={}"},
-    {"name": "RECORD 2", "url": "https://socialxhub.online/adhar?q={}&page=1&token=ak_0fd6d3eeccff475cb5c499c5fe17148a"}
+    {"name": "RECORD 1", "url": "https://altaf-api-maker.base44.app/functions/lookup?tool=aadhar&key=Paid-hai&q={}"}
 ]
-VEHICLE_INFO_APIS = [
-    {"name": "RECORD 1", "url": "https://socialxhub.online/vhi?q={}&page=1&token=ak_0dc6a0959e094e838360bc611dfcab16"}
-]
-VEHICLE_CHALLAN_APIS = [
-    {"name": "RECORD 1", "url": "https://api.allprinthub.in/api?=challan&key=Ronak_api&v={}"}
-]
-RATION_APIS = [
-    {"name": "RECORD 1", "url": "https://socialxhub.online/ration?q={}&page=1&token=ak_16649033d4924a4eba978c9b7fd8c109"}
-]
+
 FAMILY_APIS = [
-    {"name": "RECORD 1", "url": "https://api.allprinthub.in/api?=adhaar_to_family_680&key=f4328e3c255b18&q={}"}
+    {"name": "RECORD 1", "url": "https://altaf-api-maker.base44.app/functions/lookup?tool=familyinfo&key=Paid-hai&q={}"}
 ]
-GST_APIS = [
-    {"name": "RECORD 1", "url": "https://socialxhub.online/gst?q={}&page=1&token=ak_a7a211dcad934e0693a3cdece31a8f1a"}
-]
-VOTER_APIS = [
-    {"name": "RECORD 1", "url": "https://api.allprinthub.in/api?=voter_info_x&key=153f4492d&ronak_api={}"}
+
+VEHICLE_INFO_APIS = [
+    {"name": "RECORD 1", "url": "https://altaf-api-maker.base44.app/functions/lookup?tool=veh-2-info&key=Paid-hai&q={}"}
 ]
 
 TG_LOOKUP_APIS = [
@@ -90,23 +78,17 @@ def get_btn_name(key, base_text):
     status = "✅ [LIVE]" if API_STATUS.get(key, True) else "🔴 [OFF]"
     return f"{status} {base_text}"
 
-BTN_NUM = "MOBILE_LOOKUP"
-BTN_AADHAAR = "AADHAAR_INFO"
-BTN_VEHICLE_INFO = "VEHICLE_INFO"
-BTN_VEHICLE_CHALLAN = "VEHICLE_CHALLAN"
-BTN_RATION = "RATION_FAMILY"
-BTN_FAMILY = "AADHAAR_FAMILY"
-BTN_GST = "GST_INFO"
-BTN_VOTER = "VOTER_INFO"
-BTN_TG_LOOKUP = "TG_LOOKUP"
-
 LINE = "✦⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯✦"
 
-def is_authorized(user_id): return str(user_id) in ALLOWED_USERS
+def is_authorized(user_id): 
+    return str(user_id) in ALLOWED_USERS
 
 def get_user_credits(user_id):
     user_id = str(user_id)
-    if user_id == YOUR_CHAT_ID: return "UNLIMITED"
+    # OWNER AND PAID USER = UNLIMITED
+    if user_id == YOUR_CHAT_ID or user_id == PAID_USER_ID: 
+        return "UNLIMITED"
+    
     cursor.execute("SELECT credits FROM user_data WHERE user_id=?", (user_id,))
     row = cursor.fetchone()
     if not row:
@@ -117,7 +99,7 @@ def get_user_credits(user_id):
 
 def update_user_credits(user_id, amount):
     user_id = str(user_id)
-    if user_id == YOUR_CHAT_ID: return
+    if user_id == YOUR_CHAT_ID or user_id == PAID_USER_ID: return
     cursor.execute("UPDATE user_data SET credits=? WHERE user_id=?", (amount, user_id))
     conn.commit()
 
@@ -128,18 +110,9 @@ def main_menu(user_id):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     markup.row(get_btn_name("MOBILE", "📱 NUM LOOKUP"))
     markup.row(get_btn_name("AADHAAR", "🆔 AADHAAR INFO"))
-    markup.row(get_btn_name("VEHICLE_INFO", "🚗 VEHICLE INFO"), get_btn_name("VEHICLE_CHALLAN", "🚨 VEHICLE CHALLAN"))
-    markup.row(get_btn_name("RATION", "👥 RATION FAMILY"), get_btn_name("FAMILY", "👨‍👩‍👧 AADHAAR FAMILY"))
-    markup.row(get_btn_name("GST", "🏢 GST INFO"), get_btn_name("VOTER", "🗳️ VOTER INFO"))
+    markup.row(get_btn_name("VEHICLE_INFO", "🚗 VEHICLE INFO"), get_btn_name("FAMILY", "👨‍👩‍👧 AADHAAR FAMILY"))
     markup.row("🔓 [UNLOCKED] 🧠 TG → NUMBER") 
     markup.row("🎟️ Redeem Code", "📖 How to Use")
-    
-    markup.row("🔹 COMING SOON 🔹")
-    markup.row("⏳ [SOON] 📧 Email → Num", "⏳ [SOON] 🌐 Web Scraper")
-    markup.row("⏳ [SOON] 🏡 Vehicle Address", "⏳ [SOON] 📄 RC → PDF")
-    markup.row("⏳ [SOON] 📸 Instagram Info", "⏳ [SOON] 💳 PAN Info")
-    markup.row("⏳ [SOON] ⚪ LPG Info", "⏳ [SOON] 🎮 BGMI Info")
-    
     markup.row("📊 My Credits", "🛒 Buy Credits")
     markup.row("🎁 Daily Claim")
     
@@ -175,7 +148,6 @@ def api_settings_menu():
 
 def result_menu():
     markup = types.InlineKeyboardMarkup()
-    # YAHAN TUMHARA USERNAME DAAL DIYA HAI
     markup.add(types.InlineKeyboardButton("👨‍💻 Contact Owner", url="https://t.me/OSMIUM_9")) 
     return markup
 
@@ -337,8 +309,8 @@ def static_menus(message):
         text = f"<pre>🛒 BUY CREDITS\n{LINE}\nStatus : AVAILABLE\nMethod : Manual Contact\n{LINE}\n👉 Click the button below to message {OWNER_NAME}.</pre>"
         bot.reply_to(message, text, parse_mode='HTML', reply_markup=result_menu())
     elif message.text == "🎁 Daily Claim":
-        if user_id == YOUR_CHAT_ID:
-            bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()}: UNLIMITED CREDITS</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+        if user_id == YOUR_CHAT_ID or user_id == PAID_USER_ID:
+            bot.reply_to(message, f"<pre>👑 VIP USER: UNLIMITED CREDITS</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
             return
         
         current_time = time.time()
@@ -386,6 +358,8 @@ def process_redeem(msg):
 
 
 
+
+
 @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🔓 [UNLOCKED] 🧠 TG → NUMBER")
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
@@ -396,7 +370,6 @@ def prompt_search(message):
     user_id = str(message.from_user.id)
     btn_text = message.text
 
-    # DOUBLE CLICK FIX
     if ACTIVE_STATES.get(user_id) == "SEARCHING":
         return bot.reply_to(message, "<pre>⚠️ Please wait, your previous search is still processing...</pre>", parse_mode='HTML')
     ACTIVE_STATES[user_id] = "AWAITING_INPUT"
@@ -421,26 +394,10 @@ def prompt_search(message):
         if is_off("VEHICLE_INFO"): return
         text = f"<pre>🚗 VEHICLE INFO SEARCH\n{LINE}\nType Vehicle Number:</pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "VEHICLE_INFO", VEHICLE_INFO_APIS)
-    elif "VEHICLE CHALLAN" in btn_text:
-        if is_off("VEHICLE_CHALLAN"): return
-        text = f"<pre>🚨 VEHICLE CHALLAN SEARCH\n{LINE}\nType Vehicle Number:</pre>"
-        bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "VEHICLE_CHALLAN", VEHICLE_CHALLAN_APIS)
-    elif "RATION FAMILY" in btn_text:
-        if is_off("RATION"): return
-        text = f"<pre>👥 RATION SEARCH\n{LINE}\nType Ration Card Number:</pre>"
-        bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "RATION", RATION_APIS)
     elif "AADHAAR FAMILY" in btn_text:
         if is_off("FAMILY"): return
         text = f"<pre>👨‍👩‍👧 FAMILY SEARCH\n{LINE}\nType Aadhaar Number:</pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "FAMILY", FAMILY_APIS)
-    elif "GST INFO" in btn_text:
-        if is_off("GST"): return
-        text = f"<pre>🏢 GST SEARCH\n{LINE}\nType GST Number:</pre>"
-        bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "GST", GST_APIS)
-    elif "VOTER INFO" in btn_text:
-        if is_off("VOTER"): return
-        text = f"<pre>🗳️ VOTER SEARCH\n{LINE}\nType Voter ID Number:</pre>"
-        bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "VOTER", VOTER_APIS)
     elif "TG → NUMBER" in btn_text:
         if is_off("TG_LOOKUP"): return
         text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches.</i></pre>"
@@ -448,6 +405,8 @@ def prompt_search(message):
 
 def process_api_request(message, query_type, apis):
     user_id = str(message.from_user.id)
+    user_name = message.from_user.first_name if message.from_user.first_name else "Unknown User"
+    
     if not is_authorized(user_id): return send_access_denied(message)
 
     if BOT_STATUS["maintenance"] and user_id != YOUR_CHAT_ID:
@@ -464,15 +423,31 @@ def process_api_request(message, query_type, apis):
             bot.clear_step_handler(message)
         return
         
-    if user_id != YOUR_CHAT_ID:
+    if user_id != YOUR_CHAT_ID and user_id != PAID_USER_ID:
         credits = get_user_credits(user_id)
         if credits < 1:
             ACTIVE_STATES[user_id] = None
             return bot.reply_to(message, "<pre>❌ ERROR: INSUFFICIENT CREDITS.\nYou need 1 credit to search.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
+    # PROTECTED IDENTITY CHECK
     if query in PROTECTED_NUMBERS:
         ACTIVE_STATES[user_id] = None
         return bot.reply_to(message, "<pre>🚫 ERROR: PROTECTED IDENTITY.\nAccess Denied.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+        
+    # TG LOOKUP PROTECTION
+    if query_type == "TG_LOOKUP":
+        # 1. Check if query is a protected ID (if user entered ID directly)
+        clean_query = query.replace("@", "").replace("https://t.me/", "").strip()
+        if clean_query in PROTECTED_CHAT_IDS:
+            # If user is Owner, allow. Otherwise, block.
+            if user_id != YOUR_CHAT_ID:
+                ACTIVE_STATES[user_id] = None
+                return bot.reply_to(
+                    message, 
+                    "<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", 
+                    parse_mode='HTML', 
+                    reply_markup=main_menu(user_id)
+                )
         
     # FORMAT QUERY
     formatted_query = query
@@ -495,6 +470,10 @@ def process_api_request(message, query_type, apis):
     if user_id not in SEARCH_HISTORY: SEARCH_HISTORY[user_id] = []
     SEARCH_HISTORY[user_id].append(f"{query_type} : {query}")
     
+    t = time.strftime("%Y-%m-%d %H:%M:%S")
+    cursor.execute("INSERT INTO search_history (user_id, user_name, query_type, query_data, timestamp) VALUES (?, ?, ?, ?, ?)", (user_id, user_name, query_type, display_query, t))
+    conn.commit()
+    
     found_any = False
     all_api_data = []
     rate_limit_hit = False
@@ -515,13 +494,8 @@ def process_api_request(message, query_type, apis):
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
                 'Accept': 'application/json'
             }
-            # TIMEOUT 8 SECONDS
-            res = requests.get(url, headers=headers, timeout=8)
-            
-            # DEBUG PRINTS
-            print(f"\n[DEBUG] API: {api['name']}")
-            print(f"[DEBUG] URL: {url}")
-            print(f"[DEBUG] Status: {res.status_code} | Response: {str(res.text)[:200]}\n")
+            # TIMEOUT 15 SECONDS
+            res = requests.get(url, headers=headers, timeout=15)
             
             if res.status_code == 200:
                 try:
@@ -531,7 +505,8 @@ def process_api_request(message, query_type, apis):
                 
                 if isinstance(data, dict) or isinstance(data, list):
                     
-                    if isinstance(data, dict) and data.get("status") == "error" and "limit" in str(data).lower():
+                    response_str = str(data).lower()
+                    if any(x in response_str for x in ["limit reached", "maximum limit", "exceeded", "quota", "max limit"]):
                         rate_limit_hit = True
                         break
 
@@ -540,6 +515,18 @@ def process_api_request(message, query_type, apis):
                         owner_num = tg_data.get("Owner\u2260Num", tg_data.get("Owner≠Num", "N/A"))
                         tg_id = tg_data.get("TG -ID", tg_data.get("TG -ID", "N/A"))
                         country = tg_data.get("Country", "N/A")
+                        
+                        # PROTECTION CHECK ON NUMBER FOUND (If user isn't owner and number is in protected list)
+                        if user_id != YOUR_CHAT_ID:
+                            if str(owner_num) in PROTECTED_NUMBERS or str(tg_id) in PROTECTED_CHAT_IDS:
+                                ACTIVE_STATES[user_id] = None
+                                return bot.edit_message_text(
+                                    text=f"<pre>🚫 PROTECTED IDENTITY\n{LINE}\nTARGET: {display_query}\nSTATUS: RESTRICTED\n\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", 
+                                    chat_id=message.chat.id, 
+                                    message_id=msg.message_id, 
+                                    parse_mode='HTML', 
+                                    reply_markup=result_menu()
+                                )
                         
                         formatted = f"--- RECORD {record_counter} ---\n"
                         formatted += f"📱 Owner Number : {owner_num}\n"
@@ -550,11 +537,6 @@ def process_api_request(message, query_type, apis):
                         found_any = True
                         record_counter += 1
                         
-                    elif query_type == "VEHICLE_CHALLAN":
-                        if len(str(data)) > 10:
-                            all_api_data.append(f"--- RECORD {record_counter} ---\n{str(data)}")
-                            found_any = True
-                            record_counter += 1
                     elif query_type == "VEHICLE_INFO" and isinstance(data, dict) and "vehicle_data" in data:
                         v_data = data["vehicle_data"]
                         formatted = f"--- RECORD {record_counter} ---\n"
@@ -592,7 +574,7 @@ def process_api_request(message, query_type, apis):
         return bot.edit_message_text(text=f"<pre>🚫 RATE LIMIT REACHED\n{LINE}\nTARGET : {display_query}\nSTATUS : Today's search limit reached for this feature.\n\n👉 Please try again tomorrow.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
 
     if found_any:
-        if user_id != YOUR_CHAT_ID: 
+        if user_id != YOUR_CHAT_ID and user_id != PAID_USER_ID: 
             current_credits = get_user_credits(user_id)
             update_user_credits(user_id, current_credits - 1)
         
@@ -619,7 +601,7 @@ def process_api_request(message, query_type, apis):
         
         if user_id != YOUR_CHAT_ID:
             try:
-                log_text = f"<pre>🚨 NEW SEARCH (SUCCESS) 🚨\n{LINE}\n👤 NAME : {message.from_user.first_name}\n🆔 ID   : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
+                log_text = f"<pre>🚨 NEW SEARCH (SUCCESS) 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID   : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
                 bot.send_message(YOUR_CHAT_ID, log_text, parse_mode='HTML')
             except: pass
     else:
@@ -628,7 +610,7 @@ def process_api_request(message, query_type, apis):
         
         if user_id != YOUR_CHAT_ID:
             try:
-                log_text = f"<pre>🚨 NEW SEARCH (FAILED) 🚨\n{LINE}\n👤 NAME : {message.from_user.first_name}\n🆔 ID   : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
+                log_text = f"<pre>🚨 NEW SEARCH (FAILED) 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID   : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
                 bot.send_message(YOUR_CHAT_ID, log_text, parse_mode='HTML')
             except: pass
 
@@ -657,7 +639,6 @@ if __name__ == "__main__":
     print("Starting bot...")
     threading.Thread(target=run_web, daemon=True).start()
     
-    # FIX FOR 409 CONFLICT ERROR
     try: 
         bot.remove_webhook()
         time.sleep(2) 
