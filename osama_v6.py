@@ -101,7 +101,6 @@ def generate_code(length=8):
 
 def main_menu(user_id):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    # CLEAN MENU
     markup.row(get_btn_name("MOBILE", "📱 NUM LOOKUP"), get_btn_name("AADHAAR", "🆔 AADHAAR INFO"))
     markup.row(get_btn_name("VEHICLE_INFO", "🚗 VEHICLE INFO"), get_btn_name("FAMILY", "👨‍👩‍👧 AADHAAR FAMILY"))
     markup.row("🔓 [UNLOCKED] 🧠 TG → NUMBER") 
@@ -153,10 +152,6 @@ def delete_message_later(chat_id, message_id, delay=60):
     time.sleep(delay)
     try: bot.delete_message(chat_id, message_id)
     except: pass
-
-
-
-
 
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
@@ -352,9 +347,6 @@ def process_redeem(msg):
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
 
-
-
-
 @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🔓 [UNLOCKED] 🧠 TG → NUMBER")
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
@@ -424,7 +416,6 @@ def process_api_request(message, query_type, apis):
             ACTIVE_STATES[user_id] = None
             return bot.reply_to(message, "<pre>❌ ERROR: INSUFFICIENT CREDITS.\nYou need 1 credit to search.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
-    # PROTECTED IDENTITY CHECK (FOR NON-OWNER)
     if user_id != YOUR_CHAT_ID:
         if query in PROTECTED_NUMBERS:
             ACTIVE_STATES[user_id] = None
@@ -446,7 +437,6 @@ def process_api_request(message, query_type, apis):
                     reply_markup=main_menu(user_id)
                 )
 
-    # FORMAT QUERY
     formatted_query = query
     if query_type == "MOBILE":
         formatted_query = query.replace("+91", "").replace(" ", "")
@@ -491,7 +481,6 @@ def process_api_request(message, query_type, apis):
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
                 'Accept': 'application/json'
             }
-            # TIMEOUT 15 SECONDS
             res = requests.get(url, headers=headers, timeout=15)
             
             if res.status_code == 200:
@@ -507,7 +496,6 @@ def process_api_request(message, query_type, apis):
                         rate_limit_hit = True
                         break
 
-                    # TG LOOKUP PARSING
                     if query_type == "TG_LOOKUP" and isinstance(data, dict) and data.get("status") == "success":
                         tg_data = data.get("data", {})
                         owner_num = tg_data.get("Owner\u2260Num", tg_data.get("Owner≠Num", "N/A"))
@@ -527,7 +515,6 @@ def process_api_request(message, query_type, apis):
                         
                         formatted = f"--- RECORD {record_counter} ---\n"
                         formatted += f"📱 Owner Number : {owner_num}\n"
-                        # TG ID FIX: If N/A, show query ID
                         formatted += f"🆔 Telegram ID  : {tg_id if tg_id != 'N/A' else query}\n"
                         formatted += f"🌍 Country      : {country}\n"
                         
@@ -535,7 +522,6 @@ def process_api_request(message, query_type, apis):
                         found_any = True
                         record_counter += 1
                         
-                    # VEHICLE PARSING
                     elif query_type == "VEHICLE_INFO" and isinstance(data, dict):
                         fields = data.get("result", {}).get("fields", {})
                         if fields:
@@ -551,13 +537,17 @@ def process_api_request(message, query_type, apis):
                             found_any = True
                             record_counter += 1
                             
-                    # AADHAAR PARSING
                     elif query_type == "AADHAAR" and isinstance(data, dict):
                         records = data.get("result", {}).get("records", [])
                         for record in records:
                             formatted = f"--- RECORD {record_counter} ---\n"
                             formatted += f"👤 Name: {record.get('owner_name', 'N/A')}\n"
-                            formatted += f"👨 Father: {record.get('father_name', 'N/A')}\n"
+                            
+                            father_name = record.get("Father's Name")
+                            if not father_name:
+                                father_name = record.get("father_name", "N/A")
+                            formatted += f"👨 Father: {father_name}\n"
+                            
                             if record.get('husband_name'): formatted += f"💑 Husband: {record.get('husband_name')}\n"
                             if record.get('wife_name'): formatted += f"💑 Wife: {record.get('wife_name')}\n"
                             if record.get('mother_name'): formatted += f"👩 Mother: {record.get('mother_name')}\n"
@@ -570,7 +560,6 @@ def process_api_request(message, query_type, apis):
                             found_any = True
                             record_counter += 1
                             
-                    # FAMILY PARSING
                     elif query_type == "FAMILY" and isinstance(data, dict):
                         fields = data.get("result", {}).get("fields", {})
                         if fields:
@@ -591,22 +580,25 @@ def process_api_request(message, query_type, apis):
                             found_any = True
                             record_counter += 1
                             
-                    # MOBILE PARSING (Clean format)
                     elif query_type == "MOBILE" and isinstance(data, dict) and data.get("status") == "success":
                         details = data.get("data", {}).get("Main\u2260details", {}).get("Details", [])
                         for record in details:
                             formatted = f"--- RECORD {record_counter} ---\n"
                             formatted += f"👤 Name: {record.get('Full Name', 'N/A')}\n"
-                            formatted += f"👨 Father: {record.get('Father\\'s Name', 'N/A')}\n"
+                            
+                            father_name_mob = record.get("Father's Name")
+                            if not father_name_mob:
+                                father_name_mob = record.get("father_name", "N/A")
+                            formatted += f"👨 Father: {father_name_mob}\n"
+                            
                             formatted += f"📱 Mobile: {record.get('Mobile', 'N/A')}\n"
                             
-                            # Show alternate mobiles if any
                             alt_mobiles = []
                             for k, v in record.items():
                                 if k.startswith("Mobile ") and v and v != 'N/A':
                                     alt_mobiles.append(str(v))
                             if alt_mobiles:
-                                formatted += f"📞 Alt Mobiles: {', '.join(alt_mobiles[:3])}\n" # Max 3
+                                formatted += f"📞 Alt Mobiles: {', '.join(alt_mobiles[:3])}\n"
                                 
                             formatted += f"🆔 Aadhaar: {record.get('Document Number', 'N/A')}\n"
                             formatted += f"🌍 Region: {record.get('Network / Region', 'N/A')}\n"
@@ -699,4 +691,19 @@ app = Flask(__name__)
 def home(): return "PRIVATE OSINT Bot Running!"
 
 def run_web():
-    try: app.run(host='0.0.0.0', port=int(os.environ.get("
+    try: app.run(host='0.0.0.0', port=int(os.environ.get("PORT", 8080)))
+    except Exception as e: print(f"Web error: {e}")
+
+if __name__ == "__main__":
+    print("Starting bot...")
+    threading.Thread(target=run_web, daemon=True).start()
+    
+    try: 
+        bot.remove_webhook()
+        time.sleep(2) 
+    except: 
+        pass
+        
+    while True:
+        try: bot.polling(none_stop=True, timeout=60)
+        except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
