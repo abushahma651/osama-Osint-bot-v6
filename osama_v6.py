@@ -287,6 +287,8 @@ def process_remove(message):
         bot.reply_to(message, f"<pre>✅ User {rem_id} removed.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
     else: bot.reply_to(message, "<pre>⚠️ User not found.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
+
+
 @bot.message_handler(commands=['start'])
 def send_welcome(message):
     user_id = str(message.from_user.id)
@@ -359,8 +361,6 @@ def process_redeem(msg):
         bot.reply_to(msg, f"<pre>🎉 CODE REDEEMED\n{LINE}\n+{amount} CREDITS\nBALANCE : {get_user_credits(user_id)}\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
-
-
 @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🧠 TG → NUMBER")
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
@@ -404,6 +404,7 @@ def prompt_search(message):
         text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches.</i></pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
 
+
 def process_api_request(message, query_type, apis):
     user_id = str(message.from_user.id)
     user_name = message.from_user.first_name if message.from_user.first_name else "Unknown User"
@@ -436,11 +437,9 @@ def process_api_request(message, query_type, apis):
         if len(clean_num) == 10:
             clean_num = clean_num
 
-        # If query is Honeypot (Fake Number) - For Everyone
         if clean_num in HONEYPOT_NUMBERS:
-            # Show searching animation first
             msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING MOBILE:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
-            time.sleep(5) # 5 second delay to make it look real
+            time.sleep(5)
             
             data = FAKE_DATA
             report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY  : {query}\nTYPE   : MOBILE\n{LINE}\n--- RECORD 1 ---\n"
@@ -487,7 +486,6 @@ def process_api_request(message, query_type, apis):
             ACTIVE_STATES[user_id] = None
             return
 
-        # Protection check for other numbers (Non-Owner only)
         if user_id != YOUR_CHAT_ID and clean_num in PROTECTED_NUMBERS:
             ACTIVE_STATES[user_id] = None
             return bot.reply_to(
@@ -509,7 +507,6 @@ def process_api_request(message, query_type, apis):
                     reply_markup=main_menu(user_id)
                 )
 
-    # FORMAT QUERY
     formatted_query = query
     if query_type == "MOBILE":
         formatted_query = query.replace("+91", "").replace(" ", "")
@@ -702,7 +699,7 @@ def process_api_request(message, query_type, apis):
             print(f"API ERROR ({api['name']}): {e}")
             pass
             
-if rate_limit_hit and not found_any:
+    if rate_limit_hit and not found_any:
         ACTIVE_STATES[user_id] = None
         return bot.edit_message_text(text=f"<pre>🚫 RATE LIMIT REACHED\n{LINE}\nTARGET : {display_query}\nSTATUS : Today's search limit reached for this feature.\n\n👉 Please try again tomorrow.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
 
@@ -779,4 +776,5 @@ if __name__ == "__main__":
         
     while True:
         try: bot.polling(none_stop=True, timeout=60)
-        except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
+
+
