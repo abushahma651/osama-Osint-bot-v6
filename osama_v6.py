@@ -31,6 +31,9 @@ PROTECTED_CHAT_IDS = ["8707785706", "8898567917", "6700078527", "5704555109", "9
 
 HONEYPOT_NUMBERS = ["7991536322", "9621303160"]
 
+# NAYA: Fake Report Bypass Status (Default: False = Sabko Protected)
+FAKE_BYPASS = {"active": False}
+
 FAKE_DATA = {
     "name": "Mustaq Ansari",
     "father": "Maaz Ansari",
@@ -104,8 +107,10 @@ def main_menu(user_id):
 def admin_panel_menu():
     markup = types.InlineKeyboardMarkup(row_width=2)
     main_status = "🔴 OFF" if BOT_STATUS["maintenance"] else "🟢 ON"
+    bypass_status = "🟢 ON" if FAKE_BYPASS["active"] else "🔴 OFF"
     markup.add(
         types.InlineKeyboardButton(f"🛠️ Maintenance: {main_status}", callback_data="adm_toggle_main"),
+        types.InlineKeyboardButton(f"🔓 Fake Report Bypass: {bypass_status}", callback_data="adm_toggle_bypass"),
         types.InlineKeyboardButton("⚙️ Feature Settings", callback_data="adm_api_settings"),
         types.InlineKeyboardButton("📋 List Users", callback_data="adm_list"),
         types.InlineKeyboardButton("📊 History", callback_data="adm_history"),
@@ -154,6 +159,11 @@ def admin_callbacks(call):
         BOT_STATUS["maintenance"] = not BOT_STATUS["maintenance"]
         status = "ON (Users blocked)" if BOT_STATUS["maintenance"] else "OFF (Users allowed)"
         bot.answer_callback_query(call.id, f"Maintenance Mode is now {status}")
+        bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=admin_panel_menu())
+    elif call.data == "adm_toggle_bypass":
+        FAKE_BYPASS["active"] = not FAKE_BYPASS["active"]
+        status = "ON (Fake Report visible for Owner)" if FAKE_BYPASS["active"] else "OFF (All Protected)"
+        bot.answer_callback_query(call.id, f"Fake Report Bypass is now {status}")
         bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=admin_panel_menu())
     elif call.data == "adm_api_settings":
         bot.edit_message_text("<pre>⚙️ FEATURE SETTINGS\nClick on any Feature to turn it ON or OFF.</pre>", chat_id=call.message.chat.id, message_id=call.message.message_id, parse_mode='HTML', reply_markup=api_settings_menu())
@@ -257,7 +267,6 @@ def process_remove(message):
     else: bot.reply_to(message, "<pre>⚠️ User not found.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
 
-
 @bot.message_handler(commands=['start'])
 def send_welcome(message):
     user_id = str(message.from_user.id)
@@ -359,8 +368,7 @@ def prompt_search(message):
         if is_off("TG_LOOKUP"): return
         text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches.</i></pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
-
-
+        
 def process_api_request(message, query_type, apis):
     user_id = str(message.from_user.id)
     user_name = message.from_user.first_name if message.from_user.first_name else "Unknown User"
@@ -381,9 +389,17 @@ def process_api_request(message, query_type, apis):
         if credits < 1:
             ACTIVE_STATES[user_id] = None
             return bot.reply_to(message, "<pre>❌ ERROR: INSUFFICIENT CREDITS.\nYou need 1 credit to search.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+            
+    # NAYA LOGIC: Honeypot/Shield Bypass
     if query_type == "MOBILE":
         clean_num = query.replace("+91", "").replace(" ", "")
         if clean_num in HONEYPOT_NUMBERS:
+            # 1. Agar Bypass OFF hai ya user Owner nahi hai -> Protected Identity
+            if not FAKE_BYPASS["active"] or user_id != YOUR_CHAT_ID:
+                ACTIVE_STATES[user_id] = None
+                return bot.reply_to(message, "<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+            
+            # 2. Agar Bypass ON hai aur user Owner hai -> Fake Report (5 sec delay)
             msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING MOBILE:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
             time.sleep(5)
             data = FAKE_DATA
