@@ -64,11 +64,11 @@ FAMILY_APIS = [{"name": "RECORD 1", "url": "https://altaf-api-maker.base44.app/f
 VEHICLE_INFO_APIS = [{"name": "RECORD 1", "url": "https://altaf-api-maker.base44.app/functions/lookup?tool=veh-2-info&key=Paid-hai&q={}"}]
 TG_LOOKUP_APIS = [{"name": "RECORD 1", "url": "https://dark-info.site/tgi/api.php?key=%3F%3F%3F827%21%29%2B%2B%26%26&num={}"}]
 
+LINE = "✦⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯✦"
+
 def get_btn_name(key, base_text):
     status = "✅ [LIVE]" if API_STATUS.get(key, True) else "🔴 [OFF]"
     return f"{status} {base_text}"
-
-LINE = "✦⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯✦"
 
 def is_authorized(user_id): return str(user_id) in ALLOWED_USERS
 
@@ -265,7 +265,9 @@ def process_remove(message):
         ALLOWED_USERS.remove(rem_id)
         bot.reply_to(message, f"<pre>✅ User {rem_id} removed.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
     else: bot.reply_to(message, "<pre>⚠️ User not found.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-        @bot.message_handler(commands=['start'])
+
+
+@bot.message_handler(commands=['start'])
 def send_welcome(message):
     user_id = str(message.from_user.id)
     credits = get_user_credits(user_id)
@@ -367,6 +369,7 @@ def prompt_search(message):
         text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches.</i></pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
 
+
 def process_api_request(message, query_type, apis):
     user_id = str(message.from_user.id)
     user_name = message.from_user.first_name if message.from_user.first_name else "Unknown User"
@@ -426,7 +429,7 @@ def process_api_request(message, query_type, apis):
             report += '      "Details": [\n'
             report += "        {\n"
             report += f'          "Email": "{data["email"]}",\n'
-            report += f'          "Encryptedpassword": "0F927CB4CD56D020ACF16FB3D56E41A4BBE815BD59DF962A5DB7DC6A34FD24DC",\n'
+            report += '          "Encryptedpassword": "0F927CB4CD56D020ACF16FB3D56E41A4BBE815BD59DF962A5DB7DC6A34FD24DC",\n'
             report += f'          "Phone": "91{data["mobile"]}",\n'
             report += f'          "Thedateofregistration": "{data["reg_date"]} 13:00:11",\n'
             report += f'          "Ip": "{data["ip"]}",\n'
