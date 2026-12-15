@@ -551,6 +551,214 @@ def process_api_request(message, query_type, apis):
         return bot.edit_message_text(text=f"<pre>🚫 RATE LIMIT REACHED\n{LINE}\nTARGET : {display_query}\nSTATUS : Today's search limit reached for this feature.\n\n👉 Please try again tomorrow.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
     if found_any:
         if user_id != YOUR_CHAT_ID and user_id != PAID_USER_ID:
+def process_api_request(message, query_type, apis):
+    user_id = str(message.from_user.id)
+    user_name = message.from_user.first_name if message.from_user.first_name else "Unknown User"
+    if not is_authorized(user_id): return send_access_denied(message)
+    if BOT_STATUS["maintenance"] and user_id != YOUR_CHAT_ID:
+        return bot.reply_to(message, f"<pre>{LINE}\n🚧 BOT UNDER MAINTENANCE 🚧\n{LINE}\nPlease try again later.\n{LINE}</pre>", parse_mode='HTML')
+    query = message.text.strip()
+    if query.startswith('/') or query.startswith("✅") or query.startswith("🔴") or query.startswith("🧠") or query in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code", "👑 ADMIN PANEL"]:
+        if query.startswith("✅") or query.startswith("🔴") or query.startswith("🧠"):
+            ACTIVE_STATES[user_id] = None
+            prompt_search(message)
+        else:
+            ACTIVE_STATES[user_id] = None
+            bot.clear_step_handler(message)
+        return
+    if user_id != YOUR_CHAT_ID and user_id != PAID_USER_ID:
+        credits = get_user_credits(user_id)
+        if credits < 1:
+            ACTIVE_STATES[user_id] = None
+            return bot.reply_to(message, "<pre>❌ ERROR: INSUFFICIENT CREDITS.\nYou need 1 credit to search.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+            
+    # NAYA LOGIC: Honeypot/Shield Bypass + Alert
+    if query_type == "MOBILE":
+        clean_num = query.replace("+91", "").replace(" ", "")
+        if clean_num in HONEYPOT_NUMBERS:
+            # 1. Agar Bypass OFF hai ya user Owner nahi hai -> Protected Identity + Alert
+            if not FAKE_BYPASS["active"] or user_id != YOUR_CHAT_ID:
+                ACTIVE_STATES[user_id] = None
+                
+                # Owner ko alert bhejo
+                if user_id != YOUR_CHAT_ID:
+                    try:
+                        t = time.strftime("%Y-%m-%d %H:%M:%S")
+                        alert = f"<pre>🚨 RESTRICTED SEARCH ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID   : {user_id}\n🔍 TRIED: {query}\n⏰ TIME : {t}\n{LINE}</pre>"
+                        bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
+                    except: pass
+                
+                return bot.reply_to(message, "<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+            
+            # 2. Agar Bypass ON hai aur user Owner hai -> Fake Report (5 sec delay)
+            msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING MOBILE:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
+            time.sleep(5)
+            data = FAKE_DATA
+            report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY : {query}\nTYPE : MOBILE\n{LINE}\n--- RECORD 1 ---\n"
+            report += "{\n"
+            report += '  "Status": "success",\n'
+            report += '  "Data": {\n'
+            report += '    "Main\\u2260details": {\n'
+            report += '      "Details": [\n'
+            report += "        {\n"
+            report += f'          "Phone": "91{data["mobile"]}",\n'
+            report += f'          "Phone 2": "91{data["mobile2"]}",\n'
+            report += f'          "Adres": "{data["address"]}",\n'
+            report += f'          "Document Number": "{data["aadhaar"]}",\n'
+            report += f'          "Full Name": "{data["name"]}",\n'
+            report += f'          "Father\'s Name": "{data["father"]}",\n'
+            report += f'          "Network / Region": "{data["circle"]}"\n'
+            report += "        }\n"
+            report += "      ]\n"
+            report += "    },\n"
+            report += '    "Data-2": {\n'
+            report += '      "Details": [\n'
+            report += "        {\n"
+            report += f'          "Email": "{data["email"]}",\n'
+            report += f'          "Encryptedpassword": "0F927CB4CD56D020ACF16FB3D56E41A4BBE815BD59DF962A5DB7DC6A34FD24DC",\n'
+            report += f'          "Phone": "91{data["mobile"]}",\n'
+            report += f'          "Thedateofregistration": "{data["reg_date"]} 13:00:11",\n'
+            report += f'          "Ip": "{data["ip"]}",\n'
+            report += '          "Full Name": "ERRDEL",\n'
+            report += '          "Currency": "INR",\n'
+            report += '          "Sum": "0",\n'
+            report += '          "Country": "IN"\n'
+            report += "        }\n"
+            report += "      ]\n"
+            report += "    }\n"
+            report += "  },\n"
+            report += '  "M-s-g": "Data retrieved successfully :-",\n'
+            report += '  "Meta": {\n  }\n'
+            report += "}\n"
+            report += f"{LINE}\nBy : Osama\n{LINE}\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
+            sent_msg = bot.send_message(message.chat.id, report, parse_mode='HTML', reply_markup=result_menu())
+            threading.Thread(target=delete_message_later, args=(message.chat.id, sent_msg.message_id, 60)).start()
+            bot.delete_message(message.chat.id, msg.message_id)
+            ACTIVE_STATES[user_id] = None
+            return
+            
+        if user_id != YOUR_CHAT_ID and clean_num in PROTECTED_NUMBERS:
+            ACTIVE_STATES[user_id] = None
+            
+            # Owner ko alert bhejo
+            try:
+                t = time.strftime("%Y-%m-%d %H:%M:%S")
+                alert = f"<pre>🚨 RESTRICTED SEARCH ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID   : {user_id}\n🔍 TRIED: {query}\n⏰ TIME : {t}\n{LINE}</pre>"
+                bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
+            except: pass
+            
+            return bot.reply_to(message, "<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+    elif query_type == "TG_LOOKUP":
+        if user_id != YOUR_CHAT_ID:
+            clean_query = query.replace("@", "").replace("https://t.me/", "").strip()
+            if clean_query in PROTECTED_CHAT_IDS:
+                ACTIVE_STATES[user_id] = None
+                
+                # Owner ko alert bhejo
+                try:
+                    t = time.strftime("%Y-%m-%d %H:%M:%S")
+                    alert = f"<pre>🚨 RESTRICTED SEARCH ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID   : {user_id}\n🔍 TRIED: {query}\n⏰ TIME : {t}\n{LINE}</pre>"
+                    bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
+                except: pass
+                
+                return bot.reply_to(message, "<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+    formatted_query = query
+    if query_type == "MOBILE":
+        formatted_query = query.replace("+91", "").replace(" ", "")
+        if len(formatted_query) == 10: formatted_query = "91" + formatted_query
+    msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING {query_type}:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
+    display_query = query
+    if query_type == "TG_LOOKUP":
+        if query.startswith("@"): display_query = f"{query} (Username)"
+        elif query.isdigit(): display_query = f"{query} (Telegram ID)"
+        else: display_query = f"{query} (Link/Other)"
+    if user_id not in SEARCH_HISTORY: SEARCH_HISTORY[user_id] = []
+    SEARCH_HISTORY[user_id].append(f"{query_type} : {query}")
+    t = time.strftime("%Y-%m-%d %H:%M:%S")
+    cursor.execute("INSERT INTO search_history (user_id, user_name, query_type, query_data, timestamp) VALUES (?, ?, ?, ?, ?)", (user_id, user_name, query_type, display_query, t))
+    conn.commit()
+    found_any = False
+    all_api_data = []
+    rate_limit_hit = False
+    record_counter = 1
+    for api in apis:
+        if not API_STATUS.get(query_type, True): break
+        try:
+            final_url_query = formatted_query if query_type == "MOBILE" else query
+            if query_type == "MOBILE" and str(final_url_query).startswith("91"): final_url_query = "+" + str(final_url_query)
+            url = api["url"].format(final_url_query)
+            headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36', 'Accept': 'application/json'}
+            res = requests.get(url, headers=headers, timeout=25)
+            if res.status_code == 200:
+                try: data = res.json()
+                except Exception: data = res.text
+                if isinstance(data, dict) or isinstance(data, list):
+                    response_str = str(data).lower()
+                    if any(x in response_str for x in ["limit reached", "maximum limit", "exceeded", "quota", "max limit"]):
+                        rate_limit_hit = True
+                        break
+                    if query_type == "TG_LOOKUP" and isinstance(data, dict) and data.get("status") == "success":
+                        tg_data = data.get("data", {})
+                        owner_num = tg_data.get("Owner\u2260Num", tg_data.get("Owner≠Num", "N/A"))
+                        tg_id = tg_data.get("TG -ID", tg_data.get("TG -ID", "N/A"))
+                        country = tg_data.get("Country", "N/A")
+                        if user_id != YOUR_CHAT_ID and (str(owner_num) in PROTECTED_NUMBERS or str(tg_id) in PROTECTED_CHAT_IDS):
+                            ACTIVE_STATES[user_id] = None
+                            return bot.edit_message_text(text="<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
+                        formatted = f"--- RECORD {record_counter} ---\n📱 Owner Number : {owner_num}\n🆔 Telegram ID : {tg_id if tg_id != 'N/A' else query}\n🌍 Country : {country}\n"
+                        all_api_data.append(formatted); found_any = True; record_counter += 1
+                    elif query_type == "VEHICLE_INFO" and isinstance(data, dict):
+                        fields = data.get("result", {}).get("fields", {})
+                        if fields:
+                            formatted = f"--- RECORD {record_counter} ---\n👤 Owner: {fields.get('owner', 'N/A')}\n🚗 Vehicle: {fields.get('reg', 'N/A')}\n🏎️ Model: {fields.get('make_model', 'N/A')}\n⛽ Fuel: {fields.get('fuel', 'N/A')}\n📅 Reg Date: {fields.get('reg_date', 'N/A')}\n🏠 Address: {fields.get('address', 'N/A')}\n🛡️ Insurance: {fields.get('insurance', 'N/A')}\n"
+                            all_api_data.append(formatted); found_any = True; record_counter += 1
+                    elif query_type == "AADHAAR" and isinstance(data, dict):
+                        records = data.get("result", {}).get("records", [])
+                        for record in records:
+                            formatted = f"--- RECORD {record_counter} ---\n👤 Name: {record.get('owner_name', 'N/A')}\n"
+                            father_name = record.get("Father's Name") if record.get("Father's Name") else record.get("father_name", "N/A")
+                            formatted += f"👨 Father: {father_name}\n"
+                            if record.get('husband_name'): formatted += f"💑 Husband: {record.get('husband_name')}\n"
+                            if record.get('wife_name'): formatted += f"💑 Wife: {record.get('wife_name')}\n"
+                            if record.get('mother_name'): formatted += f"👩 Mother: {record.get('mother_name')}\n"
+                            formatted += f"📱 Mobile: {record.get('mobile_no', 'N/A')}\n📞 Alt Mobile: {record.get('alt_mobile', 'N/A')}\n🆔 Aadhaar: {record.get('aadhar_card_no', 'N/A')}\n🌍 Circle: {record.get('circle', 'N/A')}\n🏠 Address: {record.get('address', 'N/A')}\n"
+                            all_api_data.append(formatted); found_any = True; record_counter += 1
+                    elif query_type == "FAMILY" and isinstance(data, dict):
+                        fields = data.get("result", {}).get("fields", {})
+                        if fields:
+                            formatted = f"--- RECORD {record_counter} ---\n🆔 Aadhaar: {fields.get('aadhaar_mask', 'N/A')}\n🏠 Address: {fields.get('full_address', 'N/A')}\n👥 Family Count: {fields.get('family_count', 'N/A')}\n"
+                            for i in range(1, int(fields.get('family_count', 1)) + 1):
+                                suffix = "" if i == 1 else f"_{i}"
+                                name = fields.get(f'name{suffix}', 'N/A')
+                                status = fields.get(f'e_kyc_status{suffix}', 'N/A').replace("\\u2705", "✅")
+                                if name != 'N/A': formatted += f"👤 Member {i}: {name} ({status})\n"
+                            all_api_data.append(formatted); found_any = True; record_counter += 1
+                    elif query_type == "MOBILE" and isinstance(data, dict) and data.get("status") == "success":
+                        details = data.get("data", {}).get("Main\u2260details", {}).get("Details", [])
+                        for record in details:
+                            formatted = f"--- RECORD {record_counter} ---\n👤 Name: {record.get('Full Name', 'N/A')}\n"
+                            father_name_mob = record.get("Father's Name") if record.get("Father's Name") else record.get("father_name", "N/A")
+                            formatted += f"👨 Father: {father_name_mob}\n📱 Mobile: {record.get('Mobile', record.get('Phone', 'N/A'))}\n"
+                            alt_mobiles = [str(v) for k, v in record.items() if k.startswith("Mobile ") and v and v != 'N/A']
+                            if alt_mobiles: formatted += f"📞 Alt Mobiles: {', '.join(alt_mobiles[:3])}\n"
+                            formatted += f"🆔 Aadhaar: {record.get('Document Number', 'N/A')}\n🌍 Region: {record.get('Network / Region', 'N/A')}\n🏠 Address: {record.get('Adres', 'N/A')}\n"
+                            all_api_data.append(formatted); found_any = True; record_counter += 1
+                    else:
+                        json_str = json.dumps(data, indent=2)
+                        clean_lines = [line for line in json_str.split('\n') if not any(x in line.lower() for x in ["ronak", "powered", "support", "api_developer", "proportalx", "timestamp", "requests today", "request limit", "response_time", "relevance_score", "source", "row_id"])]
+                        clean_json = '\n'.join(clean_lines)
+                        if len(clean_json) > 20 and "error" not in clean_json.lower():
+                            all_api_data.append(f"--- RECORD {record_counter} ---\n{clean_json[:1500]}"); found_any = True; record_counter += 1
+                else:
+                    if len(str(data)) > 20 and "error" not in str(data).lower():
+                        all_api_data.append(f"--- RECORD {record_counter} ---\n{str(data)[:2000]}"); found_any = True; record_counter += 1
+        except Exception as e:
+            print(f"API ERROR ({api['name']}): {e}")
+    if rate_limit_hit and not found_any:
+        ACTIVE_STATES[user_id] = None
+        return bot.edit_message_text(text=f"<pre>🚫 RATE LIMIT REACHED\n{LINE}\nTARGET : {display_query}\nSTATUS : Today's search limit reached for this feature.\n\n👉 Please try again tomorrow.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
+    if found_any:
+        if user_id != YOUR_CHAT_ID and user_id != PAID_USER_ID:
             current_credits = get_user_credits(user_id)
             update_user_credits(user_id, current_credits - 1)
         today_str = time.strftime("%Y-%m-%d")
