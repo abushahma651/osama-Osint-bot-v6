@@ -504,6 +504,130 @@ def process_api_request(message, query_type, apis):
     record_counter = 1
 
     for api in apis:
+def process_api_request(message, query_type, apis):
+    user_id = str(message.from_user.id)
+    user_name = message.from_user.first_name if message.from_user.first_name else "Unknown User"
+    if not is_authorized(user_id): return send_access_denied(message)
+    if BOT_STATUS["maintenance"] and user_id != YOUR_CHAT_ID:
+        return bot.reply_to(message, f"<pre>{LINE}\n🚧 BOT UNDER MAINTENANCE 🚧\n{LINE}\nPlease try again later.\n{LINE}</pre>", parse_mode='HTML')
+
+    query = message.text.strip()
+    if query.startswith('/') or query.startswith("✅") or query.startswith("🔴") or query in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code", "👑 ADMIN PANEL"]:
+        if query.startswith("✅") or query.startswith("🔴"):
+            ACTIVE_STATES[user_id] = None
+            prompt_search(message)
+        else:
+            ACTIVE_STATES[user_id] = None
+            bot.clear_step_handler(message)
+        return
+
+    if user_id != YOUR_CHAT_ID and user_id != PAID_USER_ID:
+        credits = get_user_credits(user_id)
+        if credits < 1:
+            ACTIVE_STATES[user_id] = None
+            return bot.reply_to(message, "<pre>❌ ERROR: INSUFFICIENT CREDITS.\nYou need 1 credit to search.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+
+    if query_type == "MOBILE":
+        clean_num = query.replace("+91", "").replace(" ", "")
+        if clean_num in HONEYPOT_NUMBERS:
+            if not FAKE_BYPASS["active"] or user_id != YOUR_CHAT_ID:
+                ACTIVE_STATES[user_id] = None
+                if user_id != YOUR_CHAT_ID:
+                    try:
+                        t = time.strftime("%Y-%m-%d %H:%M:%S")
+                        alert = f"<pre>🚨 RESTRICTED SEARCH ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 TRIED: {query}\n⏰ TIME : {t}\n{LINE}</pre>"
+                        bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
+                    except: pass
+                return bot.reply_to(message, "<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+            msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING MOBILE:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
+            time.sleep(5)
+            data = FAKE_DATA
+            report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY : {query}\nTYPE : MOBILE\n{LINE}\n--- RECORD 1 ---\n"
+            report += "{\n"
+            report += '  "Status": "success",\n'
+            report += '  "Data": {\n'
+            report += '    "Main\\u2260details": {\n'
+            report += '      "Details": [\n'
+            report += "        {\n"
+            report += f'          "Phone": "91{data["mobile"]}",\n'
+            report += f'          "Phone 2": "91{data["mobile2"]}",\n'
+            report += f'          "Adres": "{data["address"]}",\n'
+            report += f'          "Document Number": "{data["aadhaar"]}",\n'
+            report += f'          "Full Name": "{data["name"]}",\n'
+            report += f'          "Father\'s Name": "{data["father"]}",\n'
+            report += f'          "Network / Region": "{data["circle"]}"\n'
+            report += "        }\n"
+            report += "      ]\n"
+            report += "    },\n"
+            report += '    "Data-2": {\n'
+            report += '      "Details": [\n'
+            report += "        {\n"
+            report += f'          "Email": "{data["email"]}",\n'
+            report += '          "Encryptedpassword": "0F927CB4CD56D020ACF16FB3D56E41A4BBE815BD59DF962A5DB7DC6A34FD24DC",\n'
+            report += f'          "Phone": "91{data["mobile"]}",\n'
+            report += f'          "Thedateofregistration": "{data["reg_date"]} 13:00:11",\n'
+            report += f'          "Ip": "{data["ip"]}",\n'
+            report += '          "Full Name": "ERRDEL",\n'
+            report += '          "Currency": "INR",\n'
+            report += '          "Sum": "0",\n'
+            report += '          "Country": "IN"\n'
+            report += "        }\n"
+            report += "      ]\n"
+            report += "    }\n"
+            report += "  },\n"
+            report += '  "M-s-g": "Data retrieved successfully :-",\n'
+            report += '  "Meta": {\n  }\n'
+            report += "}\n"
+            report += f"{LINE}\nBy : Osama\n{LINE}\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
+            sent_msg = bot.send_message(message.chat.id, report, parse_mode='HTML', reply_markup=result_menu())
+            threading.Thread(target=delete_message_later, args=(message.chat.id, sent_msg.message_id, 60)).start()
+            bot.delete_message(message.chat.id, msg.message_id)
+            ACTIVE_STATES[user_id] = None
+            return
+        if user_id != YOUR_CHAT_ID and clean_num in PROTECTED_NUMBERS:
+            ACTIVE_STATES[user_id] = None
+            try:
+                t = time.strftime("%Y-%m-%d %H:%M:%S")
+                alert = f"<pre>🚨 RESTRICTED SEARCH ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 TRIED: {query}\n⏰ TIME : {t}\n{LINE}</pre>"
+                bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
+            except: pass
+            return bot.reply_to(message, "<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+
+    elif query_type == "TG_LOOKUP":
+        if user_id != YOUR_CHAT_ID:
+            clean_query = query.replace("@", "").replace("https://t.me/", "").strip()
+            if clean_query in PROTECTED_CHAT_IDS:
+                ACTIVE_STATES[user_id] = None
+                try:
+                    t = time.strftime("%Y-%m-%d %H:%M:%S")
+                    alert = f"<pre>🚨 RESTRICTED SEARCH ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 TRIED: {query}\n⏰ TIME : {t}\n{LINE}</pre>"
+                    bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
+                except: pass
+                return bot.reply_to(message, "<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+
+    formatted_query = query
+    if query_type == "MOBILE":
+        formatted_query = query.replace("+91", "").replace(" ", "")
+        if len(formatted_query) == 10: formatted_query = "91" + formatted_query
+    msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING {query_type}:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
+    display_query = query
+    if query_type == "TG_LOOKUP":
+        if query.startswith("@"): display_query = f"{query} (Username)"
+        elif query.isdigit(): display_query = f"{query} (Telegram ID)"
+        else: display_query = f"{query} (Link/Other)"
+
+    if user_id not in SEARCH_HISTORY: SEARCH_HISTORY[user_id] = []
+    SEARCH_HISTORY[user_id].append(f"{query_type} : {query}")
+    t = time.strftime("%Y-%m-%d %H:%M:%S")
+    cursor.execute("INSERT INTO search_history (user_id, user_name, query_type, query_data, timestamp) VALUES (?, ?, ?, ?, ?)", (user_id, user_name, query_type, display_query, t))
+    conn.commit()
+
+    found_any = False
+    all_api_data = []
+    rate_limit_hit = False
+    record_counter = 1
+
+    for api in apis:
         if not API_STATUS.get(query_type, True): break
         try:
             final_url_query = formatted_query if query_type == "MOBILE" else query
@@ -511,9 +635,15 @@ def process_api_request(message, query_type, apis):
             url = api["url"].format(final_url_query)
             headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36', 'Accept': 'application/json'}
             res = requests.get(url, headers=headers, timeout=25)
-            if res.status_code != 200:
-                auto_disable_api(query_type, f"HTTP {res.status_code}")
+
+            # NAYA LOGIC: 429 = Limit, 500/503 = Down
+            if res.status_code == 429:
+                rate_limit_hit = True
                 break
+            elif res.status_code != 200:
+                auto_disable_api(query_type, "Service Temporarily Unavailable")
+                break
+
             try: data = res.json()
             except Exception: data = res.text
             if isinstance(data, dict) or isinstance(data, list):
@@ -522,7 +652,7 @@ def process_api_request(message, query_type, apis):
                     rate_limit_hit = True
                     break
                 if any(x in response_str for x in ["under maintenance", "maintenance mode", "service unavailable", "system is under", "server error"]):
-                    auto_disable_api(query_type, "Maintenance/Down")
+                    auto_disable_api(query_type, "Service Temporarily Unavailable")
                     break
                 if query_type == "TG_LOOKUP" and isinstance(data, dict) and data.get("status") == "success":
                     tg_data = data.get("data", {})
@@ -580,9 +710,9 @@ def process_api_request(message, query_type, apis):
                 if len(str(data)) > 20 and "error" not in str(data).lower():
                     all_api_data.append(f"--- RECORD {record_counter} ---\n{str(data)[:2000]}"); found_any = True; record_counter += 1
         except requests.exceptions.Timeout:
-            auto_disable_api(query_type, "Timeout")
+            auto_disable_api(query_type, "Service Temporarily Unavailable")
         except Exception as e:
-            auto_disable_api(query_type, f"Error: {str(e)[:50]}")
+            auto_disable_api(query_type, "Service Temporarily Unavailable")
 
     if rate_limit_hit and not found_any:
         ACTIVE_STATES[user_id] = None
