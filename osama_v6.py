@@ -151,7 +151,7 @@ def auto_disable_api(query_type, reason):
             alert = f"<pre>🚨 SYSTEM ALERT 🚨\n{LINE}\n🔻 Feature : {query_type}\n⚠️ Reason : {reason}\n🕒 Time : {t}\n✅ Action : Feature auto-disabled.\n👉 Re-enable from Admin Panel.\n{LINE}</pre>"
             bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
         except: pass
-            def generate_html_report(query_type, display_query, records, raw_data):
+def generate_html_report(query_type, display_query, records, raw_data):
     now = time.strftime("%Y-%m-%d %H:%M:%S")
     title = f"Number Lookup" if query_type == "MOBILE" else query_type.replace("_", " ").title()
     rows_html = ""
