@@ -153,24 +153,25 @@ def auto_disable_api(query_type, reason):
             bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
         except: pass
 
-def generate_html_report(query_type, display_query, records):
+def generate_html_report(query_type, display_query, records, raw_data):
     now = time.strftime("%Y-%m-%d %H:%M:%S")
     title = f"Number Lookup" if query_type == "MOBILE" else query_type.replace("_", " ").title()
     rows_html = ""
-    for idx, rec in enumerate(records, 1):
-        fields_html = ""
-        for k, v in rec.items():
-            if str(v).strip() and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
-                fields_html += f'<div class="field"><span class="key">{k}</span><span class="val">{v}</span></div>'
-        rows_html += f'<details class="record" open><summary><span class="rec-title">Record {idx}</span><span class="rec-count">{len(rec)} fields</span></summary><div class="fields">{fields_html}</div></details>'
-    if not rows_html:
-        rows_html = '<div class="no-data">No records found.</div>'
+    if records:
+        for idx, rec in enumerate(records, 1):
+            fields_html = ""
+            for k, v in rec.items():
+                if str(v).strip() and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
+                    fields_html += f'<div class="field"><span class="key">{k}</span><span class="val">{v}</span></div>'
+            rows_html += f'<details class="record" open><summary><span class="rec-title">Record {idx}</span><span class="rec-count">{len(rec)} fields</span></summary><div class="fields">{fields_html}</div></details>'
+    else:
+        rows_html = f'<div class="no-data">{raw_data}</div>'
     html = f'''<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>NERD PRIVATE OSINT - {title}</title>
+<title>PRIVATE OSINT - {title}</title>
 <style>
 * {{ margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }}
 body {{ background:#0b1426; color:#e5ecf6; padding:18px; }}
@@ -190,9 +191,7 @@ details.record summary .rec-count {{ font-size:12px; color:#9dc0e2; font-weight:
 .footer {{ margin-top:18px; padding:14px 16px; background:#0d2138; border:1px solid #1f4a73; border-radius:12px; text-align:center; font-size:13px; color:#a9c6e4; }}
 .footer b {{ color:#6ec2ff; }}
 .watermark {{ font-size:11px; color:#54708a; margin-top:4px; }}
-.no-data {{ padding:18px; color:#ff6b6b; font-weight:600; }}
-.btn {{ display:inline-block; margin-top:12px; background:#1f8bff; color:white; padding:10px 22px; border-radius:30px; text-decoration:none; font-weight:600; font-size:14px; cursor:pointer; border:none; }}
-.btn:hover {{ background:#0f74e0; }}
+.no-data {{ padding:18px; color:#ff6b6b; font-weight:600; white-space:pre-wrap; }}
 @media(max-width:600px) {{ .key {{ flex:0 0 100%; min-width:100%; }} .topbar {{ flex-direction:column; align-items:flex-start; }} .topbar .meta {{ text-align:left; }} }}
 </style>
 </head>
@@ -204,14 +203,13 @@ details.record summary .rec-count {{ font-size:12px; color:#9dc0e2; font-weight:
   </div>
   {rows_html}
   <div class="footer">
-    <b>NERD PRIVATE OSINT</b> &middot; By <b>Osama (@OSMIUM_9)</b><br>
-    <span class="watermark">This report is auto-generated and confidential. Do not share.</span><br>
-    <button class="btn" onclick="window.print()">Save as PDF / Print</button>
+    <b>PRIVATE OSINT</b> &middot; By <b>Osama</b><br>
+    <span class="watermark">This report is auto-generated and confidential. Do not share.</span>
   </div>
 </div>
 </body>
 </html>'''
-    fname = f"Osama_Report_{query_type}_{random.randint(1000,9999)}.html"
+    fname = f"Report_{query_type}_{random.randint(1000,9999)}.html"
     with open(fname, "w", encoding="utf-8") as f:
         f.write(html)
     return fname
@@ -644,7 +642,7 @@ def process_api_request(message, query_type, apis):
                         all_api_data.append(formatted); found_any = True; record_counter += 1
                 elif query_type == "MOBILE" and isinstance(data, dict) and data.get("status") == "success":
                     details = data.get("data", {}).get("Main\u2260details", {}).get("Details", [])
-                    for record in details:
+                     for record in details:
                         rec = {"Full Name": record.get('Full Name', 'N/A'), "Father's Name": record.get("Father's Name") or record.get("father_name", "N/A"), "Mobile": record.get('Mobile', record.get('Phone', 'N/A'))}
                         alt_mobiles = [str(v) for k, v in record.items() if k.startswith("Mobile ") and v and v != 'N/A']
                         if alt_mobiles: rec["Alt Mobiles"] = ", ".join(alt_mobiles[:3])
@@ -652,7 +650,7 @@ def process_api_request(message, query_type, apis):
                         rec["Network / Region"] = record.get('Network / Region', 'N/A')
                         rec["Address"] = record.get('Adres', 'N/A')
                         records_for_html.append(rec)
-                        formatted = f"--- RECORD {record_counter} ---\n👤 Name: {rec['Full Name']}\n👨 Father: {rec.get('Father\'s Name', 'N/A')}\n📱 Mobile: {rec['Mobile']}\n"
+                        formatted = f"--- RECORD {record_counter} ---\n👤 Name: {rec['Full Name']}\n👨 Father: {rec['Father's Name']}\n📱 Mobile: {rec['Mobile']}\n"
                         if rec.get("Alt Mobiles"): formatted += f"📞 Alt Mobiles: {rec['Alt Mobiles']}\n"
                         formatted += f"🆔 Aadhaar: {rec['Aadhaar']}\n🌍 Region: {rec['Network / Region']}\n🏠 Address: {rec['Address']}\n"
                         all_api_data.append(formatted); found_any = True; record_counter += 1
@@ -697,8 +695,8 @@ def process_api_request(message, query_type, apis):
         ACTIVE_STATES[user_id] = None
 
         try:
-            html_file = generate_html_report(query_type, display_query, records_for_html)
-            bot.send_document(message.chat.id, open(html_file, "rb"), caption=f"<pre>📄 <b>HTML Report</b>\n{LINE}\n🔍 Query : {display_query}\n⚙️ Type : {query_type}\n🌐 Open in browser for clean UI.\n{LINE}</pre>", parse_mode='HTML')
+            html_file = generate_html_report(query_type, display_query, records_for_html, "\n".join(all_api_data))
+            bot.send_document(message.chat.id, open(html_file, "rb"), caption=f"<pre>🔍 Query : {display_query}\n⚙️ Type : {query_type}\n🌐 Open in browser for clean UI.</pre>", parse_mode='HTML')
             os.remove(html_file)
         except Exception as e:
             print(f"HTML ERROR: {e}")
