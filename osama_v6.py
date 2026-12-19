@@ -210,7 +210,7 @@ details.record summary .rec-count {{ font-size:12px; color:#9dc0e2; font-weight:
 </div>
 </body>
 </html>'''
-        fname = f"Osama_Report_{query_type}_{random.randint(1000,9999)}.html"
+    fname = f"Osama_Report_{query_type}_{random.randint(1000,9999)}.html"
     with open(fname, "w", encoding="utf-8") as f:
         f.write(html)
     return fname
