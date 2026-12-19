@@ -398,8 +398,7 @@ def process_redeem(msg):
         del REDEEM_CODES[code]
         bot.reply_to(msg, f"<pre>🎉 CODE REDEEMED\n{LINE}\n+{amount} CREDITS\nBALANCE : {get_user_credits(user_id)}\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
-
-@bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
+        @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
     if BOT_STATUS["maintenance"] and str(message.from_user.id) != YOUR_CHAT_ID:
@@ -742,4 +741,4 @@ if __name__ == "__main__":
     except: pass
     while True:
         try: bot.polling(none_stop=True, timeout=60)
-        except Exception as e: print(f"Poll error: {e}"); time.sleep(5) 
+        except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
