@@ -642,7 +642,7 @@ def process_api_request(message, query_type, apis):
                         all_api_data.append(formatted); found_any = True; record_counter += 1
                 elif query_type == "MOBILE" and isinstance(data, dict) and data.get("status") == "success":
                     details = data.get("data", {}).get("Main\u2260details", {}).get("Details", [])
-                     for record in details:
+for record in details:
                         rec = {"Full Name": record.get('Full Name', 'N/A'), "Father's Name": record.get("Father's Name") or record.get("father_name", "N/A"), "Mobile": record.get('Mobile', record.get('Phone', 'N/A'))}
                         alt_mobiles = [str(v) for k, v in record.items() if k.startswith("Mobile ") and v and v != 'N/A']
                         if alt_mobiles: rec["Alt Mobiles"] = ", ".join(alt_mobiles[:3])
