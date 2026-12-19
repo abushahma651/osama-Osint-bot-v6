@@ -65,7 +65,6 @@ VEHICLE_INFO_APIS = [{"name": "RECORD 1", "url": "https://altaf-api-maker.base44
 TG_LOOKUP_APIS = [{"name": "RECORD 1", "url": "https://dark-info.site/tgi/api.php?key=%3F%3F%3F827%21%29%2B%2B%26%26&num={}"}]
 
 LINE = "✦⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯✦"
-
 def get_btn_name(key, base_text):
     status = "✅ [LIVE]" if API_STATUS.get(key, True) else "🔴 [OFF]"
     return f"{status} {base_text}"
@@ -94,9 +93,10 @@ def generate_code(length=8):
 
 def main_menu(user_id):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(get_btn_name("MOBILE", "📱 NUM LOOKUP"), get_btn_name("AADHAAR", "🆔 AADHAAR INFO"))
-    markup.row(get_btn_name("VEHICLE_INFO", "🚗 VEHICLE INFO"), get_btn_name("FAMILY", "👨‍👩‍👧 AADHAAR FAMILY"))
-    markup.row("🧠 TG → NUMBER") 
+    # NAYA LAYOUT: TG to Num right side of Num Lookup
+    markup.row(get_btn_name("MOBILE", "📱 NUM LOOKUP"), get_btn_name("TG_LOOKUP", "🧠 TG → NUMBER"))
+    markup.row(get_btn_name("AADHAAR", "🆔 AADHAAR INFO"), get_btn_name("VEHICLE_INFO", "🚗 VEHICLE INFO"))
+    markup.row(get_btn_name("FAMILY", "👨‍👩‍👧 AADHAAR FAMILY"))
     markup.row("🎟️ Redeem Code", "📖 How to Use")
     markup.row("📊 My Credits", "🛒 Buy Credits")
     markup.row("🎁 Daily Claim")
@@ -144,8 +144,23 @@ def delete_message_later(chat_id, message_id, delay=60):
     try: bot.delete_message(chat_id, message_id)
     except: pass
 
-
-@bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
+# NAYA: Auto-Off API + Alert
+def auto_disable_api(query_type, reason):
+    if API_STATUS.get(query_type, True):
+        API_STATUS[query_type] = False
+        try:
+            t = time.strftime("%Y-%m-%d %H:%M:%S")
+            alert = (
+                f"<pre>🚨 API DOWN ALERT 🚨\n{LINE}\n"
+                f"🔻 Feature : {query_type}\n"
+                f"⚠️ Reason : {reason}\n"
+                f"🕒 Time : {t}\n"
+                f"✅ Action : Feature auto-disabled.\n"
+                f"👉 Check API & re-enable from Admin Panel.\n{LINE}</pre>"
+            )
+            bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
+        except: pass
+            @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
     bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
 
@@ -265,9 +280,7 @@ def process_remove(message):
         ALLOWED_USERS.remove(rem_id)
         bot.reply_to(message, f"<pre>✅ User {rem_id} removed.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
     else: bot.reply_to(message, "<pre>⚠️ User not found.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-
-
-@bot.message_handler(commands=['start'])
+        @bot.message_handler(commands=['start'])
 def send_welcome(message):
     user_id = str(message.from_user.id)
     credits = get_user_credits(user_id)
@@ -332,7 +345,7 @@ def process_redeem(msg):
         bot.reply_to(msg, f"<pre>🎉 CODE REDEEMED\n{LINE}\n+{amount} CREDITS\nBALANCE : {get_user_credits(user_id)}\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
-@bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🧠 TG → NUMBER")
+@bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
     if BOT_STATUS["maintenance"] and str(message.from_user.id) != YOUR_CHAT_ID:
@@ -368,9 +381,7 @@ def prompt_search(message):
         if is_off("TG_LOOKUP"): return
         text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches.</i></pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
-
-
-def process_api_request(message, query_type, apis):
+   def process_api_request(message, query_type, apis):
     user_id = str(message.from_user.id)
     user_name = message.from_user.first_name if message.from_user.first_name else "Unknown User"
     if not is_authorized(user_id): return send_access_denied(message)
@@ -378,8 +389,8 @@ def process_api_request(message, query_type, apis):
         return bot.reply_to(message, f"<pre>{LINE}\n🚧 BOT UNDER MAINTENANCE 🚧\n{LINE}\nPlease try again later.\n{LINE}</pre>", parse_mode='HTML')
 
     query = message.text.strip()
-    if query.startswith('/') or query.startswith("✅") or query.startswith("🔴") or query.startswith("🧠") or query in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code", "👑 ADMIN PANEL"]:
-        if query.startswith("✅") or query.startswith("🔴") or query.startswith("🧠"):
+    if query.startswith('/') or query.startswith("✅") or query.startswith("🔴") or query in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code", "👑 ADMIN PANEL"]:
+        if query.startswith("✅") or query.startswith("🔴"):
             ACTIVE_STATES[user_id] = None
             prompt_search(message)
         else:
@@ -501,71 +512,81 @@ def process_api_request(message, query_type, apis):
             url = api["url"].format(final_url_query)
             headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36', 'Accept': 'application/json'}
             res = requests.get(url, headers=headers, timeout=25)
-            if res.status_code == 200:
-                try: data = res.json()
-                except Exception: data = res.text
-                if isinstance(data, dict) or isinstance(data, list):
-                    response_str = str(data).lower()
-                    if any(x in response_str for x in ["limit reached", "maximum limit", "exceeded", "quota", "max limit"]):
-                        rate_limit_hit = True
-                        break
-                    if query_type == "TG_LOOKUP" and isinstance(data, dict) and data.get("status") == "success":
-                        tg_data = data.get("data", {})
-                        owner_num = tg_data.get("Owner\u2260Num", tg_data.get("Owner≠Num", "N/A"))
-                        tg_id = tg_data.get("TG -ID", tg_data.get("TG -ID", "N/A"))
-                        country = tg_data.get("Country", "N/A")
-                        if user_id != YOUR_CHAT_ID and (str(owner_num) in PROTECTED_NUMBERS or str(tg_id) in PROTECTED_CHAT_IDS):
-                            ACTIVE_STATES[user_id] = None
-                            return bot.edit_message_text(text="<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
-                        formatted = f"--- RECORD {record_counter} ---\n📱 Owner Number : {owner_num}\n🆔 Telegram ID : {tg_id if tg_id != 'N/A' else query}\n🌍 Country : {country}\n"
+            if res.status_code != 200:
+                # API DOWN DETECT
+                auto_disable_api(query_type, f"HTTP {res.status_code}")
+                break
+            try: data = res.json()
+            except Exception: data = res.text
+            if isinstance(data, dict) or isinstance(data, list):
+                response_str = str(data).lower()
+                # RATE LIMIT CHECK
+                if any(x in response_str for x in ["limit reached", "maximum limit", "exceeded", "quota", "max limit", "today request limit"]):
+                    rate_limit_hit = True
+                    break
+                # API DOWN / MAINTENANCE CHECK
+                if any(x in response_str for x in ["under maintenance", "maintenance mode", "service unavailable", "system is under", "server error"]):
+                    auto_disable_api(query_type, "Maintenance/Down")
+                    break
+                if query_type == "TG_LOOKUP" and isinstance(data, dict) and data.get("status") == "success":
+                    tg_data = data.get("data", {})
+                    owner_num = tg_data.get("Owner\u2260Num", tg_data.get("Owner≠Num", "N/A"))
+                    tg_id = tg_data.get("TG -ID", tg_data.get("TG -ID", "N/A"))
+                    country = tg_data.get("Country", "N/A")
+                    if user_id != YOUR_CHAT_ID and (str(owner_num) in PROTECTED_NUMBERS or str(tg_id) in PROTECTED_CHAT_IDS):
+                        ACTIVE_STATES[user_id] = None
+                        return bot.edit_message_text(text="<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
+                    formatted = f"--- RECORD {record_counter} ---\n📱 Owner Number : {owner_num}\n🆔 Telegram ID : {tg_id if tg_id != 'N/A' else query}\n🌍 Country : {country}\n"
+                    all_api_data.append(formatted); found_any = True; record_counter += 1
+                elif query_type == "VEHICLE_INFO" and isinstance(data, dict):
+                    fields = data.get("result", {}).get("fields", {})
+                    if fields:
+                        formatted = f"--- RECORD {record_counter} ---\n👤 Owner: {fields.get('owner', 'N/A')}\n🚗 Vehicle: {fields.get('reg', 'N/A')}\n🏎️ Model: {fields.get('make_model', 'N/A')}\n⛽ Fuel: {fields.get('fuel', 'N/A')}\n📅 Reg Date: {fields.get('reg_date', 'N/A')}\n🏠 Address: {fields.get('address', 'N/A')}\n🛡️ Insurance: {fields.get('insurance', 'N/A')}\n"
                         all_api_data.append(formatted); found_any = True; record_counter += 1
-                    elif query_type == "VEHICLE_INFO" and isinstance(data, dict):
-                        fields = data.get("result", {}).get("fields", {})
-                        if fields:
-                            formatted = f"--- RECORD {record_counter} ---\n👤 Owner: {fields.get('owner', 'N/A')}\n🚗 Vehicle: {fields.get('reg', 'N/A')}\n🏎️ Model: {fields.get('make_model', 'N/A')}\n⛽ Fuel: {fields.get('fuel', 'N/A')}\n📅 Reg Date: {fields.get('reg_date', 'N/A')}\n🏠 Address: {fields.get('address', 'N/A')}\n🛡️ Insurance: {fields.get('insurance', 'N/A')}\n"
-                            all_api_data.append(formatted); found_any = True; record_counter += 1
-                    elif query_type == "AADHAAR" and isinstance(data, dict):
-                        records = data.get("result", {}).get("records", [])
-                        for record in records:
-                            formatted = f"--- RECORD {record_counter} ---\n👤 Name: {record.get('owner_name', 'N/A')}\n"
-                            father_name = record.get("Father's Name") if record.get("Father's Name") else record.get("father_name", "N/A")
-                            formatted += f"👨 Father: {father_name}\n"
-                            if record.get('husband_name'): formatted += f"💑 Husband: {record.get('husband_name')}\n"
-                            if record.get('wife_name'): formatted += f"💑 Wife: {record.get('wife_name')}\n"
-                            if record.get('mother_name'): formatted += f"👩 Mother: {record.get('mother_name')}\n"
-                            formatted += f"📱 Mobile: {record.get('mobile_no', 'N/A')}\n📞 Alt Mobile: {record.get('alt_mobile', 'N/A')}\n🆔 Aadhaar: {record.get('aadhar_card_no', 'N/A')}\n🌍 Circle: {record.get('circle', 'N/A')}\n🏠 Address: {record.get('address', 'N/A')}\n"
-                            all_api_data.append(formatted); found_any = True; record_counter += 1
-                    elif query_type == "FAMILY" and isinstance(data, dict):
-                        fields = data.get("result", {}).get("fields", {})
-                        if fields:
-                            formatted = f"--- RECORD {record_counter} ---\n🆔 Aadhaar: {fields.get('aadhaar_mask', 'N/A')}\n🏠 Address: {fields.get('full_address', 'N/A')}\n👥 Family Count: {fields.get('family_count', 'N/A')}\n"
-                            for i in range(1, int(fields.get('family_count', 1)) + 1):
-                                suffix = "" if i == 1 else f"_{i}"
-                                name = fields.get(f'name{suffix}', 'N/A')
-                                status = fields.get(f'e_kyc_status{suffix}', 'N/A').replace("\\u2705", "✅")
-                                if name != 'N/A': formatted += f"👤 Member {i}: {name} ({status})\n"
-                            all_api_data.append(formatted); found_any = True; record_counter += 1
-                    elif query_type == "MOBILE" and isinstance(data, dict) and data.get("status") == "success":
-                        details = data.get("data", {}).get("Main\u2260details", {}).get("Details", [])
-                        for record in details:
-                            formatted = f"--- RECORD {record_counter} ---\n👤 Name: {record.get('Full Name', 'N/A')}\n"
-                            father_name_mob = record.get("Father's Name") if record.get("Father's Name") else record.get("father_name", "N/A")
-                            formatted += f"👨 Father: {father_name_mob}\n📱 Mobile: {record.get('Mobile', record.get('Phone', 'N/A'))}\n"
-                            alt_mobiles = [str(v) for k, v in record.items() if k.startswith("Mobile ") and v and v != 'N/A']
-                            if alt_mobiles: formatted += f"📞 Alt Mobiles: {', '.join(alt_mobiles[:3])}\n"
-                            formatted += f"🆔 Aadhaar: {record.get('Document Number', 'N/A')}\n🌍 Region: {record.get('Network / Region', 'N/A')}\n🏠 Address: {record.get('Adres', 'N/A')}\n"
-                            all_api_data.append(formatted); found_any = True; record_counter += 1
-                    else:
-                        json_str = json.dumps(data, indent=2)
-                        clean_lines = [line for line in json_str.split('\n') if not any(x in line.lower() for x in ["ronak", "powered", "support", "api_developer", "proportalx", "timestamp", "requests today", "request limit", "response_time", "relevance_score", "source", "row_id"])]
-                        clean_json = '\n'.join(clean_lines)
-                        if len(clean_json) > 20 and "error" not in clean_json.lower():
-                            all_api_data.append(f"--- RECORD {record_counter} ---\n{clean_json[:1500]}"); found_any = True; record_counter += 1
+                elif query_type == "AADHAAR" and isinstance(data, dict):
+                    records = data.get("result", {}).get("records", [])
+                    for record in records:
+                        formatted = f"--- RECORD {record_counter} ---\n👤 Name: {record.get('owner_name', 'N/A')}\n"
+                        father_name = record.get("Father's Name") if record.get("Father's Name") else record.get("father_name", "N/A")
+                        formatted += f"👨 Father: {father_name}\n"
+                        if record.get('husband_name'): formatted += f"💑 Husband: {record.get('husband_name')}\n"
+                        if record.get('wife_name'): formatted += f"💑 Wife: {record.get('wife_name')}\n"
+                        if record.get('mother_name'): formatted += f"👩 Mother: {record.get('mother_name')}\n"
+                        formatted += f"📱 Mobile: {record.get('mobile_no', 'N/A')}\n📞 Alt Mobile: {record.get('alt_mobile', 'N/A')}\n🆔 Aadhaar: {record.get('aadhar_card_no', 'N/A')}\n🌍 Circle: {record.get('circle', 'N/A')}\n🏠 Address: {record.get('address', 'N/A')}\n"
+                        all_api_data.append(formatted); found_any = True; record_counter += 1
+                elif query_type == "FAMILY" and isinstance(data, dict):
+                    fields = data.get("result", {}).get("fields", {})
+                    if fields:
+                        formatted = f"--- RECORD {record_counter} ---\n🆔 Aadhaar: {fields.get('aadhaar_mask', 'N/A')}\n🏠 Address: {fields.get('full_address', 'N/A')}\n👥 Family Count: {fields.get('family_count', 'N/A')}\n"
+                        for i in range(1, int(fields.get('family_count', 1)) + 1):
+                            suffix = "" if i == 1 else f"_{i}"
+                            name = fields.get(f'name{suffix}', 'N/A')
+                            status = fields.get(f'e_kyc_status{suffix}', 'N/A').replace("\\u2705", "✅")
+                            if name != 'N/A': formatted += f"👤 Member {i}: {name} ({status})\n"
+                        all_api_data.append(formatted); found_any = True; record_counter += 1
+                elif query_type == "MOBILE" and isinstance(data, dict) and data.get("status") == "success":
+                    details = data.get("data", {}).get("Main\u2260details", {}).get("Details", [])
+                    for record in details:
+                        formatted = f"--- RECORD {record_counter} ---\n👤 Name: {record.get('Full Name', 'N/A')}\n"
+                        father_name_mob = record.get("Father's Name") if record.get("Father's Name") else record.get("father_name", "N/A")
+                        formatted += f"👨 Father: {father_name_mob}\n📱 Mobile: {record.get('Mobile', record.get('Phone', 'N/A'))}\n"
+                        alt_mobiles = [str(v) for k, v in record.items() if k.startswith("Mobile ") and v and v != 'N/A']
+                        if alt_mobiles: formatted += f"📞 Alt Mobiles: {', '.join(alt_mobiles[:3])}\n"
+                        formatted += f"🆔 Aadhaar: {record.get('Document Number', 'N/A')}\n🌍 Region: {record.get('Network / Region', 'N/A')}\n🏠 Address: {record.get('Adres', 'N/A')}\n"
+                        all_api_data.append(formatted); found_any = True; record_counter += 1
                 else:
-                    if len(str(data)) > 20 and "error" not in str(data).lower():
-                        all_api_data.append(f"--- RECORD {record_counter} ---\n{str(data)[:2000]}"); found_any = True; record_counter += 1
+                    json_str = json.dumps(data, indent=2)
+                    clean_lines = [line for line in json_str.split('\n') if not any(x in line.lower() for x in ["ronak", "powered", "support", "api_developer", "proportalx", "timestamp", "requests today", "request limit", "response_time", "relevance_score", "source", "row_id"])]
+                    clean_json = '\n'.join(clean_lines)
+                    if len(clean_json) > 20 and "error" not in clean_json.lower():
+                        all_api_data.append(f"--- RECORD {record_counter} ---\n{clean_json[:1500]}"); found_any = True; record_counter += 1
+            else:
+                if len(str(data)) > 20 and "error" not in str(data).lower():
+                    all_api_data.append(f"--- RECORD {record_counter} ---\n{str(data)[:2000]}"); found_any = True; record_counter += 1
+        except requests.exceptions.Timeout:
+            auto_disable_api(query_type, "Timeout")
         except Exception as e:
-            print(f"API ERROR ({api['name']}): {e}")
+            auto_disable_api(query_type, f"Error: {str(e)[:50]}")
 
     if rate_limit_hit and not found_any:
         ACTIVE_STATES[user_id] = None
@@ -602,7 +623,7 @@ def process_api_request(message, query_type, apis):
 
 @bot.message_handler(func=lambda message: True)
 def invalid_input(message):
-    if message.text.startswith("✅") or message.text.startswith("🔴") or message.text == "🧠 TG → NUMBER":
+    if message.text.startswith("✅") or message.text.startswith("🔴"):
         prompt_search(message)
     elif message.text in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code"]:
         static_menus(message)
@@ -629,4 +650,4 @@ if __name__ == "__main__":
     except: pass
     while True:
         try: bot.polling(none_stop=True, timeout=60)
-        except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
+        except Exception as e: print(f"Poll error: {e}"); time.sleep(5)     
