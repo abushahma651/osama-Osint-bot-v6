@@ -65,7 +65,6 @@ VEHICLE_INFO_APIS = [{"name": "RECORD 1", "url": "https://altaf-api-maker.base44
 TG_LOOKUP_APIS = [{"name": "RECORD 1", "url": "https://dark-info.site/tgi/api.php?key=%3F%3F%3F827%21%29%2B%2B%26%26&num={}"}]
 
 LINE = "✦⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯✦"
-
 def get_btn_name(key, base_text):
     status = "✅ [LIVE]" if API_STATUS.get(key, True) else "🔴 [OFF]"
     return f"{status} {base_text}"
@@ -152,8 +151,7 @@ def auto_disable_api(query_type, reason):
             alert = f"<pre>🚨 SYSTEM ALERT 🚨\n{LINE}\n🔻 Feature : {query_type}\n⚠️ Reason : {reason}\n🕒 Time : {t}\n✅ Action : Feature auto-disabled.\n👉 Re-enable from Admin Panel.\n{LINE}</pre>"
             bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
         except: pass
-
-def generate_html_report(query_type, display_query, records, raw_data):
+            def generate_html_report(query_type, display_query, records, raw_data):
     now = time.strftime("%Y-%m-%d %H:%M:%S")
     title = f"Number Lookup" if query_type == "MOBILE" else query_type.replace("_", " ").title()
     rows_html = ""
@@ -213,8 +211,7 @@ details.record summary .rec-count {{ font-size:12px; color:#9dc0e2; font-weight:
     with open(fname, "w", encoding="utf-8") as f:
         f.write(html)
     return fname
-
-@bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
+    @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
     bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
 
@@ -334,8 +331,7 @@ def process_remove(message):
         ALLOWED_USERS.remove(rem_id)
         bot.reply_to(message, f"<pre>✅ User {rem_id} removed.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
     else: bot.reply_to(message, "<pre>⚠️ User not found.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-
-@bot.message_handler(commands=['start'])
+        @bot.message_handler(commands=['start'])
 def send_welcome(message):
     user_id = str(message.from_user.id)
     credits = get_user_credits(user_id)
@@ -436,8 +432,7 @@ def prompt_search(message):
         if is_off("TG_LOOKUP"): return
         text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches.</i></pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
-
-def process_api_request(message, query_type, apis):
+        def process_api_request(message, query_type, apis):
     user_id = str(message.from_user.id)
     user_name = message.from_user.first_name if message.from_user.first_name else "Unknown User"
     if not is_authorized(user_id): return send_access_denied(message)
@@ -642,7 +637,7 @@ def process_api_request(message, query_type, apis):
                         all_api_data.append(formatted); found_any = True; record_counter += 1
                 elif query_type == "MOBILE" and isinstance(data, dict) and data.get("status") == "success":
                     details = data.get("data", {}).get("Main\u2260details", {}).get("Details", [])
-for record in details:
+                    for record in details:
                         rec = {"Full Name": record.get('Full Name', 'N/A'), "Father's Name": record.get("Father's Name") or record.get("father_name", "N/A"), "Mobile": record.get('Mobile', record.get('Phone', 'N/A'))}
                         alt_mobiles = [str(v) for k, v in record.items() if k.startswith("Mobile ") and v and v != 'N/A']
                         if alt_mobiles: rec["Alt Mobiles"] = ", ".join(alt_mobiles[:3])
@@ -707,7 +702,7 @@ for record in details:
                 bot.send_message(YOUR_CHAT_ID, log_text, parse_mode='HTML')
             except: pass
     else:
-        ACTIVE_STATES[user_id] = None
+          ACTIVE_STATES[user_id] = None
         bot.edit_message_text(text=f"<pre>🔴 DATA NOT FOUND\n{LINE}\nTARGET : {display_query}\nSTATUS : NO RECORDS.\n\n✅ No credits deducted.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
         if user_id != YOUR_CHAT_ID:
             try:
