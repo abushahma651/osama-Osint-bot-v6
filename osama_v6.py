@@ -65,6 +65,7 @@ VEHICLE_INFO_APIS = [{"name": "RECORD 1", "url": "https://altaf-api-maker.base44
 TG_LOOKUP_APIS = [{"name": "RECORD 1", "url": "https://dark-info.site/tgi/api.php?key=%3F%3F%3F827%21%29%2B%2B%26%26&num={}"}]
 
 LINE = "✦⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯✦"
+
 def get_btn_name(key, base_text):
     status = "✅ [LIVE]" if API_STATUS.get(key, True) else "🔴 [OFF]"
     return f"{status} {base_text}"
@@ -217,7 +218,6 @@ details.record summary .rec-count {{ font-size:12px; color:#9dc0e2; font-weight:
 
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
-    bot.reply_to(message, ...)
     bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("adm_") or call.data.startswith("api_"))
@@ -336,7 +336,8 @@ def process_remove(message):
         ALLOWED_USERS.remove(rem_id)
         bot.reply_to(message, f"<pre>✅ User {rem_id} removed.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
     else: bot.reply_to(message, "<pre>⚠️ User not found.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-        @bot.message_handler(commands=['start'])
+
+@bot.message_handler(commands=['start'])
 def send_welcome(message):
     user_id = str(message.from_user.id)
     credits = get_user_credits(user_id)
@@ -400,7 +401,8 @@ def process_redeem(msg):
         del REDEEM_CODES[code]
         bot.reply_to(msg, f"<pre>🎉 CODE REDEEMED\n{LINE}\n+{amount} CREDITS\nBALANCE : {get_user_credits(user_id)}\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
-        @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
+
+@bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
     if BOT_STATUS["maintenance"] and str(message.from_user.id) != YOUR_CHAT_ID:
@@ -436,7 +438,8 @@ def prompt_search(message):
         if is_off("TG_LOOKUP"): return
         text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches.</i></pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
-        def process_api_request(message, query_type, apis):
+
+def process_api_request(message, query_type, apis):
     user_id = str(message.from_user.id)
     user_name = message.from_user.first_name if message.from_user.first_name else "Unknown User"
     if not is_authorized(user_id): return send_access_denied(message)
