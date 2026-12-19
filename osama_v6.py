@@ -154,6 +154,68 @@ def auto_disable_api(query_type, reason):
             bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
         except: pass
 
+def generate_html_report(query_type, display_query, records):
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    title = f"Number Lookup" if query_type == "MOBILE" else query_type.replace("_", " ").title()
+    rows_html = ""
+    for idx, rec in enumerate(records, 1):
+        fields_html = ""
+        for k, v in rec.items():
+            if str(v).strip() and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
+                fields_html += f'<div class="field"><span class="key">{k}</span><span class="val">{v}</span></div>'
+        rows_html += f'<details class="record" open><summary><span class="rec-title">Record {idx}</span><span class="rec-count">{len(rec)} fields</span></summary><div class="fields">{fields_html}</div></details>'
+    if not rows_html:
+        rows_html = '<div class="no-data">No records found.</div>'
+    html = f'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NERD PRIVATE OSINT - {title}</title>
+<style>
+* {{ margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }}
+body {{ background:#0b1426; color:#e5ecf6; padding:18px; }}
+.topbar {{ background:linear-gradient(90deg,#123a5c,#0d2a47); border-radius:14px; padding:18px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border:1px solid #1f4a73; box-shadow:0 4px 18px rgba(0,0,0,.4); }}
+.topbar h1 {{ font-size:20px; font-weight:700; letter-spacing:.5px; }}
+.topbar .meta {{ font-size:12.5px; color:#a9c6e4; text-align:right; }}
+.container {{ max-width:1000px; margin:16px auto; }}
+details.record {{ background:#10233d; border:1px solid #1f4a73; border-radius:12px; margin-bottom:14px; overflow:hidden; box-shadow:0 2px 10px rgba(0,0,0,.35); }}
+details.record summary {{ cursor:pointer; padding:12px 16px; background:#15365a; display:flex; justify-content:space-between; align-items:center; font-weight:600; color:#eaf3ff; list-style:none; }}
+details.record summary::-webkit-details-marker {{ display:none; }}
+details.record summary .rec-count {{ font-size:12px; color:#9dc0e2; font-weight:500; }}
+.fields {{ padding:6px 16px 14px; }}
+.field {{ display:flex; flex-wrap:wrap; gap:6px; padding:9px 0; border-bottom:1px solid rgba(255,255,255,0.06); }}
+.field:last-child {{ border-bottom:none; }}
+.key {{ color:#8fb7dd; font-size:13px; min-width:180px; flex:0 0 180px; }}
+.val {{ color:#ffffff; font-size:14px; word-break:break-word; flex:1; }}
+.footer {{ margin-top:18px; padding:14px 16px; background:#0d2138; border:1px solid #1f4a73; border-radius:12px; text-align:center; font-size:13px; color:#a9c6e4; }}
+.footer b {{ color:#6ec2ff; }}
+.watermark {{ font-size:11px; color:#54708a; margin-top:4px; }}
+.no-data {{ padding:18px; color:#ff6b6b; font-weight:600; }}
+.btn {{ display:inline-block; margin-top:12px; background:#1f8bff; color:white; padding:10px 22px; border-radius:30px; text-decoration:none; font-weight:600; font-size:14px; cursor:pointer; border:none; }}
+.btn:hover {{ background:#0f74e0; }}
+@media(max-width:600px) {{ .key {{ flex:0 0 100%; min-width:100%; }} .topbar {{ flex-direction:column; align-items:flex-start; }} .topbar .meta {{ text-align:left; }} }}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <h1>{title}</h1>
+    <div class="meta">{len(records)} records &middot; {now} IST</div>
+  </div>
+  {rows_html}
+  <div class="footer">
+    <b>NERD PRIVATE OSINT</b> &middot; By <b>Osama (@OSMIUM_9)</b><br>
+    <span class="watermark">This report is auto-generated and confidential. Do not share.</span><br>
+    <button class="btn" onclick="window.print()">Save as PDF / Print</button>
+  </div>
+</div>
+</body>
+</html>'''
+    fname = f"Osama_Report_{query_type}_{random.randint(1000,9999)}.html"
+    with open(fname, "w", encoding="utf-8") as f:
+        f.write(html)
+    return fname
 
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
@@ -341,7 +403,7 @@ def process_redeem(msg):
         bot.reply_to(msg, f"<pre>🎉 CODE REDEEMED\n{LINE}\n+{amount} CREDITS\nBALANCE : {get_user_credits(user_id)}\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
-@bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
+    @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
     if BOT_STATUS["maintenance"] and str(message.from_user.id) != YOUR_CHAT_ID:
@@ -377,10 +439,7 @@ def prompt_search(message):
         if is_off("TG_LOOKUP"): return
         text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches.</i></pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
-
-
-
-def process_api_request(message, query_type, apis):
+  def process_api_request(message, query_type, apis):
     user_id = str(message.from_user.id)
     user_name = message.from_user.first_name if message.from_user.first_name else "Unknown User"
     if not is_authorized(user_id): return send_access_denied(message)
@@ -500,6 +559,7 @@ def process_api_request(message, query_type, apis):
 
     found_any = False
     all_api_data = []
+    records_for_html = []
     rate_limit_hit = False
     record_counter = 1
 
@@ -512,7 +572,6 @@ def process_api_request(message, query_type, apis):
             headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36', 'Accept': 'application/json'}
             res = requests.get(url, headers=headers, timeout=25)
 
-            # NAYA LOGIC: 429 = Limit, 500/503 = Down
             if res.status_code == 429:
                 rate_limit_hit = True
                 break
@@ -530,6 +589,7 @@ def process_api_request(message, query_type, apis):
                 if any(x in response_str for x in ["under maintenance", "maintenance mode", "service unavailable", "system is under", "server error"]):
                     auto_disable_api(query_type, "Service Temporarily Unavailable")
                     break
+
                 if query_type == "TG_LOOKUP" and isinstance(data, dict) and data.get("status") == "success":
                     tg_data = data.get("data", {})
                     owner_num = tg_data.get("Owner\u2260Num", tg_data.get("Owner≠Num", "N/A"))
@@ -538,28 +598,44 @@ def process_api_request(message, query_type, apis):
                     if user_id != YOUR_CHAT_ID and (str(owner_num) in PROTECTED_NUMBERS or str(tg_id) in PROTECTED_CHAT_IDS):
                         ACTIVE_STATES[user_id] = None
                         return bot.edit_message_text(text="<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
+                    rec = {"Owner Number": owner_num, "Telegram ID": tg_id if tg_id != 'N/A' else query, "Country": country}
+                    records_for_html.append(rec)
                     formatted = f"--- RECORD {record_counter} ---\n📱 Owner Number : {owner_num}\n🆔 Telegram ID : {tg_id if tg_id != 'N/A' else query}\n🌍 Country : {country}\n"
                     all_api_data.append(formatted); found_any = True; record_counter += 1
                 elif query_type == "VEHICLE_INFO" and isinstance(data, dict):
                     fields = data.get("result", {}).get("fields", {})
                     if fields:
+                        rec = {}
+                        for k in ["owner", "reg", "make_model", "fuel", "reg_date", "address", "insurance"]:
+                            if fields.get(k): rec[k.title()] = fields.get(k)
+                        records_for_html.append(rec)
                         formatted = f"--- RECORD {record_counter} ---\n👤 Owner: {fields.get('owner', 'N/A')}\n🚗 Vehicle: {fields.get('reg', 'N/A')}\n🏎️ Model: {fields.get('make_model', 'N/A')}\n⛽ Fuel: {fields.get('fuel', 'N/A')}\n📅 Reg Date: {fields.get('reg_date', 'N/A')}\n🏠 Address: {fields.get('address', 'N/A')}\n🛡️ Insurance: {fields.get('insurance', 'N/A')}\n"
                         all_api_data.append(formatted); found_any = True; record_counter += 1
                 elif query_type == "AADHAAR" and isinstance(data, dict):
                     records = data.get("result", {}).get("records", [])
                     for record in records:
-                        formatted = f"--- RECORD {record_counter} ---\n👤 Name: {record.get('owner_name', 'N/A')}\n"
-                        father_name = record.get("Father's Name") if record.get("Father's Name") else record.get("father_name", "N/A")
-                        formatted += f"👨 Father: {father_name}\n"
-                        if record.get('husband_name'): formatted += f"💑 Husband: {record.get('husband_name')}\n"
-                        if record.get('wife_name'): formatted += f"💑 Wife: {record.get('wife_name')}\n"
-                        if record.get('mother_name'): formatted += f"👩 Mother: {record.get('mother_name')}\n"
-                        formatted += f"📱 Mobile: {record.get('mobile_no', 'N/A')}\n📞 Alt Mobile: {record.get('alt_mobile', 'N/A')}\n🆔 Aadhaar: {record.get('aadhar_card_no', 'N/A')}\n🌍 Circle: {record.get('circle', 'N/A')}\n🏠 Address: {record.get('address', 'N/A')}\n"
+                        rec = {"Name": record.get('owner_name', 'N/A'), "Father": record.get("Father's Name") or record.get("father_name", "N/A"), "Mobile": record.get('mobile_no', 'N/A'), "Alt Mobile": record.get('alt_mobile', 'N/A'), "Aadhaar": record.get('aadhar_card_no', 'N/A'), "Circle": record.get('circle', 'N/A'), "Address": record.get('address', 'N/A')}
+                        if record.get('husband_name'): rec["Husband"] = record.get('husband_name')
+                        if record.get('wife_name'): rec["Wife"] = record.get('wife_name')
+                        if record.get('mother_name'): rec["Mother"] = record.get('mother_name')
+                        records_for_html.append(rec)
+                        formatted = f"--- RECORD {record_counter} ---\n👤 Name: {rec['Name']}\n👨 Father: {rec['Father']}\n"
+                        if rec.get("Husband"): formatted += f"💑 Husband: {rec['Husband']}\n"
+                        if rec.get("Wife"): formatted += f"💑 Wife: {rec['Wife']}\n"
+                        if rec.get("Mother"): formatted += f"👩 Mother: {rec['Mother']}\n"
+                        formatted += f"📱 Mobile: {rec['Mobile']}\n📞 Alt Mobile: {rec['Alt Mobile']}\n🆔 Aadhaar: {rec['Aadhaar']}\n🌍 Circle: {rec['Circle']}\n🏠 Address: {rec['Address']}\n"
                         all_api_data.append(formatted); found_any = True; record_counter += 1
                 elif query_type == "FAMILY" and isinstance(data, dict):
                     fields = data.get("result", {}).get("fields", {})
                     if fields:
-                        formatted = f"--- RECORD {record_counter} ---\n🆔 Aadhaar: {fields.get('aadhaar_mask', 'N/A')}\n🏠 Address: {fields.get('full_address', 'N/A')}\n👥 Family Count: {fields.get('family_count', 'N/A')}\n"
+                        rec = {"Aadhaar": fields.get('aadhaar_mask', 'N/A'), "Address": fields.get('full_address', 'N/A'), "Family Count": fields.get('family_count', 'N/A')}
+                        for i in range(1, int(fields.get('family_count', 1)) + 1):
+                            suffix = "" if i == 1 else f"_{i}"
+                            name = fields.get(f'name{suffix}', 'N/A')
+                            if name != 'N/A':
+                                rec[f"Member {i}"] = name
+                        records_for_html.append(rec)
+                        formatted = f"--- RECORD {record_counter} ---\n🆔 Aadhaar: {rec['Aadhaar']}\n🏠 Address: {rec['Address']}\n👥 Family Count: {rec['Family Count']}\n"
                         for i in range(1, int(fields.get('family_count', 1)) + 1):
                             suffix = "" if i == 1 else f"_{i}"
                             name = fields.get(f'name{suffix}', 'N/A')
@@ -569,12 +645,16 @@ def process_api_request(message, query_type, apis):
                 elif query_type == "MOBILE" and isinstance(data, dict) and data.get("status") == "success":
                     details = data.get("data", {}).get("Main\u2260details", {}).get("Details", [])
                     for record in details:
-                        formatted = f"--- RECORD {record_counter} ---\n👤 Name: {record.get('Full Name', 'N/A')}\n"
-                        father_name_mob = record.get("Father's Name") if record.get("Father's Name") else record.get("father_name", "N/A")
-                        formatted += f"👨 Father: {father_name_mob}\n📱 Mobile: {record.get('Mobile', record.get('Phone', 'N/A'))}\n"
+                        rec = {"Full Name": record.get('Full Name', 'N/A'), "Father's Name": record.get("Father's Name") or record.get("father_name", "N/A"), "Mobile": record.get('Mobile', record.get('Phone', 'N/A'))}
                         alt_mobiles = [str(v) for k, v in record.items() if k.startswith("Mobile ") and v and v != 'N/A']
-                        if alt_mobiles: formatted += f"📞 Alt Mobiles: {', '.join(alt_mobiles[:3])}\n"
-                        formatted += f"🆔 Aadhaar: {record.get('Document Number', 'N/A')}\n🌍 Region: {record.get('Network / Region', 'N/A')}\n🏠 Address: {record.get('Adres', 'N/A')}\n"
+                        if alt_mobiles: rec["Alt Mobiles"] = ", ".join(alt_mobiles[:3])
+                        rec["Aadhaar"] = record.get('Document Number', 'N/A')
+                        rec["Network / Region"] = record.get('Network / Region', 'N/A')
+                        rec["Address"] = record.get('Adres', 'N/A')
+                        records_for_html.append(rec)
+                        formatted = f"--- RECORD {record_counter} ---\n👤 Name: {rec['Full Name']}\n👨 Father: {rec['Father's Name']}\n📱 Mobile: {rec['Mobile']}\n"
+                        if rec.get("Alt Mobiles"): formatted += f"📞 Alt Mobiles: {rec['Alt Mobiles']}\n"
+                        formatted += f"🆔 Aadhaar: {rec['Aadhaar']}\n🌍 Region: {rec['Network / Region']}\n🏠 Address: {rec['Address']}\n"
                         all_api_data.append(formatted); found_any = True; record_counter += 1
                 else:
                     json_str = json.dumps(data, indent=2)
@@ -592,6 +672,12 @@ def process_api_request(message, query_type, apis):
 
     if rate_limit_hit and not found_any:
         ACTIVE_STATES[user_id] = None
+        if user_id != YOUR_CHAT_ID:
+            try:
+                t = time.strftime("%Y-%m-%d %H:%M:%S")
+                alert = f"<pre>🚨 RATE LIMIT ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 TRIED: {display_query}\n⚙️ TYPE : {query_type}\n⏰ TIME : {t}\n{LINE}</pre>"
+                bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
+            except: pass
         return bot.edit_message_text(text=f"<pre>🚫 RATE LIMIT REACHED\n{LINE}\nTARGET : {display_query}\nSTATUS : Today's search limit reached for this feature.\n\n👉 Please try again tomorrow.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
 
     if found_any:
@@ -609,6 +695,14 @@ def process_api_request(message, query_type, apis):
         threading.Thread(target=delete_message_later, args=(message.chat.id, sent_msg.message_id, 60)).start()
         bot.delete_message(message.chat.id, msg.message_id)
         ACTIVE_STATES[user_id] = None
+
+        try:
+            html_file = generate_html_report(query_type, display_query, records_for_html)
+            bot.send_document(message.chat.id, open(html_file, "rb"), caption=f"<pre>📄 <b>HTML Report</b>\n{LINE}\n🔍 Query : {display_query}\n⚙️ Type : {query_type}\n🌐 Open in browser for clean UI.\n{LINE}</pre>", parse_mode='HTML')
+            os.remove(html_file)
+        except Exception as e:
+            print(f"HTML ERROR: {e}")
+
         if user_id != YOUR_CHAT_ID:
             try:
                 log_text = f"<pre>🚨 NEW SEARCH (SUCCESS) 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
