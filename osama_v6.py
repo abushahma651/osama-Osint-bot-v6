@@ -65,6 +65,8 @@ VEHICLE_INFO_APIS = [{"name": "RECORD 1", "url": "https://altaf-api-maker.base44
 TG_LOOKUP_APIS = [{"name": "RECORD 1", "url": "https://dark-info.site/tgi/api.php?key=%3F%3F%3F827%21%29%2B%2B%26%26&num={}"}]
 
 LINE = "✦⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯✦"
+
+
 def get_btn_name(key, base_text):
     status = "✅ [LIVE]" if API_STATUS.get(key, True) else "🔴 [OFF]"
     return f"{status} {base_text}"
@@ -93,7 +95,6 @@ def generate_code(length=8):
 
 def main_menu(user_id):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    # NAYA LAYOUT: TG to Num right side of Num Lookup
     markup.row(get_btn_name("MOBILE", "📱 NUM LOOKUP"), get_btn_name("TG_LOOKUP", "🧠 TG → NUMBER"))
     markup.row(get_btn_name("AADHAAR", "🆔 AADHAAR INFO"), get_btn_name("VEHICLE_INFO", "🚗 VEHICLE INFO"))
     markup.row(get_btn_name("FAMILY", "👨‍👩‍👧 AADHAAR FAMILY"))
@@ -144,23 +145,17 @@ def delete_message_later(chat_id, message_id, delay=60):
     try: bot.delete_message(chat_id, message_id)
     except: pass
 
-# NAYA: Auto-Off API + Alert
 def auto_disable_api(query_type, reason):
     if API_STATUS.get(query_type, True):
         API_STATUS[query_type] = False
         try:
             t = time.strftime("%Y-%m-%d %H:%M:%S")
-            alert = (
-                f"<pre>🚨 API DOWN ALERT 🚨\n{LINE}\n"
-                f"🔻 Feature : {query_type}\n"
-                f"⚠️ Reason : {reason}\n"
-                f"🕒 Time : {t}\n"
-                f"✅ Action : Feature auto-disabled.\n"
-                f"👉 Check API & re-enable from Admin Panel.\n{LINE}</pre>"
-            )
+            alert = f"<pre>🚨 API DOWN ALERT 🚨\n{LINE}\n🔻 Feature : {query_type}\n⚠️ Reason : {reason}\n🕒 Time : {t}\n✅ Action : Feature auto-disabled.\n👉 Check API & re-enable from Admin Panel.\n{LINE}</pre>"
             bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
         except: pass
-            @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
+
+
+@bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
     bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
 
@@ -280,7 +275,9 @@ def process_remove(message):
         ALLOWED_USERS.remove(rem_id)
         bot.reply_to(message, f"<pre>✅ User {rem_id} removed.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
     else: bot.reply_to(message, "<pre>⚠️ User not found.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-        @bot.message_handler(commands=['start'])
+
+
+@bot.message_handler(commands=['start'])
 def send_welcome(message):
     user_id = str(message.from_user.id)
     credits = get_user_credits(user_id)
@@ -381,7 +378,9 @@ def prompt_search(message):
         if is_off("TG_LOOKUP"): return
         text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches.</i></pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
-   def process_api_request(message, query_type, apis):
+
+
+def process_api_request(message, query_type, apis):
     user_id = str(message.from_user.id)
     user_name = message.from_user.first_name if message.from_user.first_name else "Unknown User"
     if not is_authorized(user_id): return send_access_denied(message)
@@ -513,18 +512,15 @@ def prompt_search(message):
             headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36', 'Accept': 'application/json'}
             res = requests.get(url, headers=headers, timeout=25)
             if res.status_code != 200:
-                # API DOWN DETECT
                 auto_disable_api(query_type, f"HTTP {res.status_code}")
                 break
             try: data = res.json()
             except Exception: data = res.text
             if isinstance(data, dict) or isinstance(data, list):
                 response_str = str(data).lower()
-                # RATE LIMIT CHECK
                 if any(x in response_str for x in ["limit reached", "maximum limit", "exceeded", "quota", "max limit", "today request limit"]):
                     rate_limit_hit = True
                     break
-                # API DOWN / MAINTENANCE CHECK
                 if any(x in response_str for x in ["under maintenance", "maintenance mode", "service unavailable", "system is under", "server error"]):
                     auto_disable_api(query_type, "Maintenance/Down")
                     break
@@ -650,4 +646,4 @@ if __name__ == "__main__":
     except: pass
     while True:
         try: bot.polling(none_stop=True, timeout=60)
-        except Exception as e: print(f"Poll error: {e}"); time.sleep(5)     
+        except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
