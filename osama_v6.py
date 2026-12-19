@@ -210,12 +210,14 @@ details.record summary .rec-count {{ font-size:12px; color:#9dc0e2; font-weight:
 </div>
 </body>
 </html>'''
-    fname = f"Osama_Report_{query_type}_{random.randint(1000,9999)}.html"
+        fname = f"Osama_Report_{query_type}_{random.randint(1000,9999)}.html"
     with open(fname, "w", encoding="utf-8") as f:
         f.write(html)
     return fname
-    @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
+
+@bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
 def show_admin_panel(message):
+    bot.reply_to(message, ...)
     bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("adm_") or call.data.startswith("api_"))
