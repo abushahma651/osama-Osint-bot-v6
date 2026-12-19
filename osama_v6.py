@@ -337,8 +337,11 @@ def process_remove(message):
     if rem_id in ALLOWED_USERS and rem_id != YOUR_CHAT_ID:
         ALLOWED_USERS.remove(rem_id)
         bot.reply_to(message, f"<pre>✅ User {rem_id} removed.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
+    
     else: bot.reply_to(message, "<pre>⚠️ User not found.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-        @bot.message_handler(commands=['start'])
+
+
+@bot.message_handler(commands=['start'])
 def send_welcome(message):
     user_id = str(message.from_user.id)
     credits = get_user_credits(user_id)
@@ -347,6 +350,7 @@ def send_welcome(message):
     text += f"👋 Welcome!\n{LINE}\n👤 NAME : {message.from_user.first_name}\n🆔 USER ID : {user_id}\n💳 CREDITS : {credits}\n"
     text += f"{LINE}\n🚧 NOTE: ALL APIs ARE ACTIVE.\n{LINE}\n🔒 VIP Access required for searching.\n👑 OWNER — {OWNER_NAME}\n{LINE}</pre>"
     bot.send_photo(message.chat.id, image_url, caption=text, parse_mode='HTML', reply_markup=main_menu(user_id))
+
 
 @bot.message_handler(func=lambda message: message.text in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code"])
 def static_menus(message):
@@ -388,6 +392,7 @@ def static_menus(message):
     elif message.text == "🎟️ Redeem Code":
         msg = bot.reply_to(message, "<pre>🎟️ ENTER REDEEM CODE\n" + LINE + "\nType your code below:</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
         bot.register_next_step_handler(msg, process_redeem)
+
 
 def process_redeem(msg):
     if msg.text.startswith('/'): 
