@@ -15,7 +15,8 @@ YOUR_CHAT_ID = str(os.environ.get('CHAT_ID'))
 bot = telebot.TeleBot(BOT_TOKEN)
 
 OWNER_NAME = "Osama"
-PAID_USER_ID = "8531478548" 
+PAID_USER_ID = "8531478548"
+CO_OWNER_ID = "6700078527"
 
 conn = sqlite3.connect("nerd_vip.db", check_same_thread=False)
 cursor = conn.cursor()
@@ -23,8 +24,8 @@ cursor.execute("CREATE TABLE IF NOT EXISTS user_data (user_id TEXT PRIMARY KEY, 
 cursor.execute("CREATE TABLE IF NOT EXISTS search_history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, user_name TEXT, query_type TEXT, query_data TEXT, timestamp TEXT)")
 conn.commit()
 
-SEARCH_HISTORY = {} 
-REDEEM_CODES = {} 
+SEARCH_HISTORY = {}
+REDEEM_CODES = {}
 
 PROTECTED_NUMBERS = ["9621303160", "7991536322", "8604302624", "6204473620"]
 PROTECTED_CHAT_IDS = ["8707785706", "8898567917", "6700078527", "5704555109", "901112667", "8659201578", "8531478548", "5201496040", "9110947756", "8454834644", "8953703236"]
@@ -47,7 +48,7 @@ FAKE_DATA = {
 }
 
 BOT_STATUS = {"maintenance": False}
-ACTIVE_STATES = {} 
+ACTIVE_STATES = {}
 
 API_STATUS = {
     "MOBILE": True, "AADHAAR": True, "VEHICLE_INFO": True, "FAMILY": True, "TG_LOOKUP": True
@@ -57,6 +58,8 @@ ALLOWED_USERS = [
     YOUR_CHAT_ID, "8707785706", "8898567917", "6700078527",
     "5704555109", "901112667", "8659201578", "8531478548"
 ]
+
+ADMIN_IDS = [YOUR_CHAT_ID, CO_OWNER_ID]
 
 MOBILE_APIS = [{"name": "RECORD 1", "url": "https://dark-info.site/test/api.php?key=Dark-info%3F008&num={}"}]
 AADHAAR_APIS = [{"name": "RECORD 1", "url": "https://altaf-api-maker.base44.app/functions/lookup?tool=aadhar&key=Paid-hai&q={}"}]
@@ -71,9 +74,12 @@ def get_btn_name(key, base_text):
 
 def is_authorized(user_id): return str(user_id) in ALLOWED_USERS
 
+def is_admin(user_id): return str(user_id) in ADMIN_IDS
+
 def get_user_credits(user_id):
     user_id = str(user_id)
-    if user_id == YOUR_CHAT_ID or user_id == PAID_USER_ID: return "UNLIMITED"
+    if user_id == YOUR_CHAT_ID or user_id == CO_OWNER_ID or user_id == PAID_USER_ID:
+        return "UNLIMITED"
     cursor.execute("SELECT credits FROM user_data WHERE user_id=?", (user_id,))
     row = cursor.fetchone()
     if not row:
@@ -84,7 +90,8 @@ def get_user_credits(user_id):
 
 def update_user_credits(user_id, amount):
     user_id = str(user_id)
-    if user_id == YOUR_CHAT_ID or user_id == PAID_USER_ID: return
+    if user_id == YOUR_CHAT_ID or user_id == CO_OWNER_ID or user_id == PAID_USER_ID:
+        return
     cursor.execute("UPDATE user_data SET credits=? WHERE user_id=?", (amount, user_id))
     conn.commit()
 
@@ -99,7 +106,8 @@ def main_menu(user_id):
     markup.row("🎟️ Redeem Code", "📖 How to Use")
     markup.row("📊 My Credits", "🛒 Buy Credits")
     markup.row("🎁 Daily Claim")
-    if str(user_id) == YOUR_CHAT_ID: markup.row("👑 ADMIN PANEL")
+    if is_admin(user_id):
+        markup.row("👑 ADMIN PANEL")
     return markup
 
 def admin_panel_menu():
@@ -131,7 +139,7 @@ def api_settings_menu():
 
 def result_menu():
     markup = types.InlineKeyboardMarkup()
-    markup.add(types.InlineKeyboardButton("👨‍💻 Contact Owner", url="https://t.me/OSMIUM_9")) 
+    markup.add(types.InlineKeyboardButton("👨‍💻 Contact Owner", url="https://t.me/OSMIUM_9"))
     return markup
 
 def send_access_denied(message):
@@ -143,17 +151,21 @@ def delete_message_later(chat_id, message_id, delay=60):
     try: bot.delete_message(chat_id, message_id)
     except: pass
 
+def notify_admins(alert_text):
+    for admin_id in ADMIN_IDS:
+        try: bot.send_message(admin_id, alert_text, parse_mode='HTML')
+        except: pass
+
 def auto_disable_api(query_type, reason):
     if API_STATUS.get(query_type, True):
         API_STATUS[query_type] = False
-        try:
-            t = time.strftime("%Y-%m-%d %H:%M:%S")
-            alert = f"<pre>🚨 SYSTEM ALERT 🚨\n{LINE}\n🔻 Feature : {query_type}\n⚠️ Reason : {reason}\n🕒 Time : {t}\n✅ Action : Feature auto-disabled.\n👉 Re-enable from Admin Panel.\n{LINE}</pre>"
-            bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
-        except: pass
+        t = time.strftime("%Y-%m-%d %H:%M:%S")
+        alert = f"<pre>🚨 SYSTEM ALERT 🚨\n{LINE}\n🔻 Feature : {query_type}\n⚠️ Reason : {reason}\n🕒 Time : {t}\n✅ Action : Feature auto-disabled.\n👉 Re-enable from Admin Panel.\n{LINE}</pre>"
+        notify_admins(alert)
+
 def generate_html_report(query_type, display_query, records, raw_data):
     now = time.strftime("%Y-%m-%d %H:%M:%S")
-    title = f"Number Lookup" if query_type == "MOBILE" else query_type.replace("_", " ").title()
+    title = "Number Lookup" if query_type == "MOBILE" else query_type.replace("_", " ").title()
     rows_html = ""
     if records:
         for idx, rec in enumerate(records, 1):
@@ -163,7 +175,7 @@ def generate_html_report(query_type, display_query, records, raw_data):
                     fields_html += f'<div class="field"><span class="key">{k}</span><span class="val">{v}</span></div>'
             rows_html += f'<details class="record" open><summary><span class="rec-title">Record {idx}</span><span class="rec-count">{len(rec)} fields</span></summary><div class="fields">{fields_html}</div></details>'
     else:
-        rows_html = f'<div class="no-data">{raw_data}</div>'
+        rows_html = f'<div class="no-data">{raw_data if raw_data else "No records available."}</div>'
     html = f'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -210,24 +222,18 @@ details.record summary .rec-count {{ font-size:12px; color:#9dc0e2; font-weight:
     fname = f"Report_{query_type}_{random.randint(1000,9999)}.html"
     with open(fname, "w", encoding="utf-8") as f:
         f.write(html)
-    
     return fname
-
-
-@bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID)
+    @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and is_admin(message.from_user.id))
 def show_admin_panel(message):
     bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
 
-
 @bot.callback_query_handler(func=lambda call: call.data.startswith("adm_") or call.data.startswith("api_"))
 def admin_callbacks(call):
-    if str(call.from_user.id) != YOUR_CHAT_ID:
+    if not is_admin(call.from_user.id):
         return
-
     action = call.data.split("_")[1]
     bot.clear_step_handler_by_chat_id(call.message.chat.id)
 
-    
     if call.data == "adm_toggle_main":
         BOT_STATUS["maintenance"] = not BOT_STATUS["maintenance"]
         status = "ON (Users blocked)" if BOT_STATUS["maintenance"] else "OFF (Users allowed)"
@@ -254,7 +260,9 @@ def admin_callbacks(call):
     elif action == "list":
         text = "<pre>👑 VIP ACCESS LIST\n" + LINE + "\n"
         for i, uid in enumerate(ALLOWED_USERS, 1):
-            role = "(OWNER)" if str(uid) == YOUR_CHAT_ID else ""
+            role = ""
+            if str(uid) == YOUR_CHAT_ID: role = "(OWNER)"
+            elif str(uid) == CO_OWNER_ID: role = "(CO-OWNER)"
             try: name = bot.get_chat(uid).first_name
             except: name = "Unknown"
             text += f"{i}. {name} | {uid} {role}\n"
@@ -290,7 +298,7 @@ def admin_callbacks(call):
         bot.register_next_step_handler(msg, process_remove)
 
 def process_broadcast(message):
-    if str(message.from_user.id) != YOUR_CHAT_ID: return
+    if not is_admin(message.from_user.id): return
     success = 0
     for uid in ALLOWED_USERS:
         try:
@@ -301,7 +309,7 @@ def process_broadcast(message):
     bot.reply_to(message, f"<pre>✅ Broadcast sent & pinned to {success} users.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
 def process_addcredit(message):
-    if str(message.from_user.id) != YOUR_CHAT_ID: return
+    if not is_admin(message.from_user.id): return
     try:
         args = message.text.split()
         target_id = args[0]
@@ -315,7 +323,7 @@ def process_addcredit(message):
     except: bot.reply_to(message, "<pre>❌ Invalid format. Use: 123456789 50</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
 def process_gencode(message):
-    if str(message.from_user.id) != YOUR_CHAT_ID: return
+    if not is_admin(message.from_user.id): return
     try:
         amount = int(message.text)
         code = generate_code()
@@ -324,7 +332,7 @@ def process_gencode(message):
     except: bot.reply_to(message, "<pre>❌ Invalid amount.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
 def process_allow(message):
-    if str(message.from_user.id) != YOUR_CHAT_ID: return
+    if not is_admin(message.from_user.id): return
     new_id = message.text.strip()
     if new_id not in ALLOWED_USERS:
         ALLOWED_USERS.append(new_id)
@@ -332,14 +340,12 @@ def process_allow(message):
     else: bot.reply_to(message, "<pre>⚠️ User already allowed.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
 def process_remove(message):
-    if str(message.from_user.id) != YOUR_CHAT_ID: return
+    if not is_admin(message.from_user.id): return
     rem_id = message.text.strip()
-    if rem_id in ALLOWED_USERS and rem_id != YOUR_CHAT_ID:
+    if rem_id in ALLOWED_USERS and rem_id != YOUR_CHAT_ID and rem_id != CO_OWNER_ID:
         ALLOWED_USERS.remove(rem_id)
         bot.reply_to(message, f"<pre>✅ User {rem_id} removed.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-    
     else: bot.reply_to(message, "<pre>⚠️ User not found.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-
 
 @bot.message_handler(commands=['start'])
 def send_welcome(message):
@@ -351,11 +357,10 @@ def send_welcome(message):
     text += f"{LINE}\n🚧 NOTE: ALL APIs ARE ACTIVE.\n{LINE}\n🔒 VIP Access required for searching.\n👑 OWNER — {OWNER_NAME}\n{LINE}</pre>"
     bot.send_photo(message.chat.id, image_url, caption=text, parse_mode='HTML', reply_markup=main_menu(user_id))
 
-
 @bot.message_handler(func=lambda message: message.text in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code"])
 def static_menus(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
-    if BOT_STATUS["maintenance"] and str(message.from_user.id) != YOUR_CHAT_ID:
+    if BOT_STATUS["maintenance"] and not is_admin(message.from_user.id):
         return bot.reply_to(message, f"<pre>{LINE}\n🚧 BOT UNDER MAINTENANCE 🚧\n{LINE}\nOur systems are currently being updated.\nPlease try again later.\n{LINE}</pre>", parse_mode='HTML')
     user_id = str(message.from_user.id)
     if message.text == "📖 How to Use":
@@ -365,7 +370,7 @@ def static_menus(message):
         text = f"<pre>🛒 BUY CREDITS\n{LINE}\nStatus : AVAILABLE\nMethod : Manual Contact\n{LINE}\n👉 Click the button below to message {OWNER_NAME}.</pre>"
         bot.reply_to(message, text, parse_mode='HTML', reply_markup=result_menu())
     elif message.text == "🎁 Daily Claim":
-        if user_id == YOUR_CHAT_ID or user_id == PAID_USER_ID:
+        if user_id in ADMIN_IDS or user_id == PAID_USER_ID:
             bot.reply_to(message, f"<pre>👑 VIP USER: UNLIMITED CREDITS</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
             return
         current_time = time.time()
@@ -393,9 +398,8 @@ def static_menus(message):
         msg = bot.reply_to(message, "<pre>🎟️ ENTER REDEEM CODE\n" + LINE + "\nType your code below:</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
         bot.register_next_step_handler(msg, process_redeem)
 
-
 def process_redeem(msg):
-    if msg.text.startswith('/'): 
+    if msg.text.startswith('/'):
         bot.clear_step_handler(msg)
         return
     user_id = str(msg.from_user.id)
@@ -407,11 +411,10 @@ def process_redeem(msg):
         del REDEEM_CODES[code]
         bot.reply_to(msg, f"<pre>🎉 CODE REDEEMED\n{LINE}\n+{amount} CREDITS\nBALANCE : {get_user_credits(user_id)}\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
-
-@bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
+        @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
-    if BOT_STATUS["maintenance"] and str(message.from_user.id) != YOUR_CHAT_ID:
+    if BOT_STATUS["maintenance"] and not is_admin(message.from_user.id):
         return bot.reply_to(message, f"<pre>{LINE}\n🚧 BOT UNDER MAINTENANCE 🚧\n{LINE}\nOur systems are currently being updated.\nPlease try again later.\n{LINE}</pre>", parse_mode='HTML')
     user_id = str(message.from_user.id)
     btn_text = message.text
@@ -444,11 +447,12 @@ def prompt_search(message):
         if is_off("TG_LOOKUP"): return
         text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches.</i></pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
-        def process_api_request(message, query_type, apis):
+
+def process_api_request(message, query_type, apis):
     user_id = str(message.from_user.id)
     user_name = message.from_user.first_name if message.from_user.first_name else "Unknown User"
     if not is_authorized(user_id): return send_access_denied(message)
-    if BOT_STATUS["maintenance"] and user_id != YOUR_CHAT_ID:
+    if BOT_STATUS["maintenance"] and not is_admin(user_id):
         return bot.reply_to(message, f"<pre>{LINE}\n🚧 BOT UNDER MAINTENANCE 🚧\n{LINE}\nPlease try again later.\n{LINE}</pre>", parse_mode='HTML')
 
     query = message.text.strip()
@@ -461,7 +465,7 @@ def prompt_search(message):
             bot.clear_step_handler(message)
         return
 
-    if user_id != YOUR_CHAT_ID and user_id != PAID_USER_ID:
+    if user_id not in ADMIN_IDS and user_id != PAID_USER_ID:
         credits = get_user_credits(user_id)
         if credits < 1:
             ACTIVE_STATES[user_id] = None
@@ -470,14 +474,12 @@ def prompt_search(message):
     if query_type == "MOBILE":
         clean_num = query.replace("+91", "").replace(" ", "")
         if clean_num in HONEYPOT_NUMBERS:
-            if not FAKE_BYPASS["active"] or user_id != YOUR_CHAT_ID:
+            if not FAKE_BYPASS["active"] or not is_admin(user_id):
                 ACTIVE_STATES[user_id] = None
-                if user_id != YOUR_CHAT_ID:
-                    try:
-                        t = time.strftime("%Y-%m-%d %H:%M:%S")
-                        alert = f"<pre>🚨 RESTRICTED SEARCH ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 TRIED: {query}\n⏰ TIME : {t}\n{LINE}</pre>"
-                        bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
-                    except: pass
+                if not is_admin(user_id):
+                    t = time.strftime("%Y-%m-%d %H:%M:%S")
+                    alert = f"<pre>🚨 RESTRICTED SEARCH ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 TRIED: {query}\n⏰ TIME : {t}\n{LINE}</pre>"
+                    notify_admins(alert)
                 return bot.reply_to(message, "<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
             msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING MOBILE:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
             time.sleep(5)
@@ -524,25 +526,21 @@ def prompt_search(message):
             bot.delete_message(message.chat.id, msg.message_id)
             ACTIVE_STATES[user_id] = None
             return
-        if user_id != YOUR_CHAT_ID and clean_num in PROTECTED_NUMBERS:
+        if not is_admin(user_id) and clean_num in PROTECTED_NUMBERS:
             ACTIVE_STATES[user_id] = None
-            try:
-                t = time.strftime("%Y-%m-%d %H:%M:%S")
-                alert = f"<pre>🚨 RESTRICTED SEARCH ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 TRIED: {query}\n⏰ TIME : {t}\n{LINE}</pre>"
-                bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
-            except: pass
+            t = time.strftime("%Y-%m-%d %H:%M:%S")
+            alert = f"<pre>🚨 RESTRICTED SEARCH ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 TRIED: {query}\n⏰ TIME : {t}\n{LINE}</pre>"
+            notify_admins(alert)
             return bot.reply_to(message, "<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
     elif query_type == "TG_LOOKUP":
-        if user_id != YOUR_CHAT_ID:
+        if not is_admin(user_id):
             clean_query = query.replace("@", "").replace("https://t.me/", "").strip()
             if clean_query in PROTECTED_CHAT_IDS:
                 ACTIVE_STATES[user_id] = None
-                try:
-                    t = time.strftime("%Y-%m-%d %H:%M:%S")
-                    alert = f"<pre>🚨 RESTRICTED SEARCH ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 TRIED: {query}\n⏰ TIME : {t}\n{LINE}</pre>"
-                    bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
-                except: pass
+                t = time.strftime("%Y-%m-%d %H:%M:%S")
+                alert = f"<pre>🚨 RESTRICTED SEARCH ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 TRIED: {query}\n⏰ TIME : {t}\n{LINE}</pre>"
+                notify_admins(alert)
                 return bot.reply_to(message, "<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
 
     formatted_query = query
@@ -598,9 +596,9 @@ def prompt_search(message):
                 if query_type == "TG_LOOKUP" and isinstance(data, dict) and data.get("status") == "success":
                     tg_data = data.get("data", {})
                     owner_num = tg_data.get("Owner\u2260Num", tg_data.get("Owner≠Num", "N/A"))
-                    tg_id = tg_data.get("TG -ID", tg_data.get("TG -ID", "N/A"))
+                    tg_id = tg_data.get("TG -ID", "N/A")
                     country = tg_data.get("Country", "N/A")
-                    if user_id != YOUR_CHAT_ID and (str(owner_num) in PROTECTED_NUMBERS or str(tg_id) in PROTECTED_CHAT_IDS):
+                    if not is_admin(user_id) and (str(owner_num) in PROTECTED_NUMBERS or str(tg_id) in PROTECTED_CHAT_IDS):
                         ACTIVE_STATES[user_id] = None
                         return bot.edit_message_text(text="<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
                     rec = {"Owner Number": owner_num, "Telegram ID": tg_id if tg_id != 'N/A' else query, "Country": country}
@@ -666,27 +664,34 @@ def prompt_search(message):
                     clean_lines = [line for line in json_str.split('\n') if not any(x in line.lower() for x in ["ronak", "powered", "support", "api_developer", "proportalx", "timestamp", "requests today", "request limit", "response_time", "relevance_score", "source", "row_id"])]
                     clean_json = '\n'.join(clean_lines)
                     if len(clean_json) > 20 and "error" not in clean_json.lower():
-                        all_api_data.append(f"--- RECORD {record_counter} ---\n{clean_json[:1500]}"); found_any = True; record_counter += 1
+                        all_api_data.append(f"--- RECORD {record_counter} ---\n{clean_json[:1500]}")
+                        records_for_html.append({"Raw Data": clean_json[:1500]})
+                        found_any = True
+                        record_counter += 1
             else:
                 if len(str(data)) > 20 and "error" not in str(data).lower():
-                    all_api_data.append(f"--- RECORD {record_counter} ---\n{str(data)[:2000]}"); found_any = True; record_counter += 1
+                    all_api_data.append(f"--- RECORD {record_counter} ---\n{str(data)[:2000]}")
+                    records_for_html.append({"Raw Data": str(data)[:2000]})
+                    found_any = True
+                    record_counter += 1
         except requests.exceptions.Timeout:
             auto_disable_api(query_type, "Service Temporarily Unavailable")
-        except Exception as e:
+        except Exception:
             auto_disable_api(query_type, "Service Temporarily Unavailable")
+
+    if records_for_html and not all_api_data:
+        all_api_data.append("--- RECORD 1 ---\n" + str(records_for_html[0])[:1500])
 
     if rate_limit_hit and not found_any:
         ACTIVE_STATES[user_id] = None
-        if user_id != YOUR_CHAT_ID:
-            try:
-                t = time.strftime("%Y-%m-%d %H:%M:%S")
-                alert = f"<pre>🚨 RATE LIMIT ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 TRIED: {display_query}\n⚙️ TYPE : {query_type}\n⏰ TIME : {t}\n{LINE}</pre>"
-                bot.send_message(YOUR_CHAT_ID, alert, parse_mode='HTML')
-            except: pass
+        if not is_admin(user_id):
+            t = time.strftime("%Y-%m-%d %H:%M:%S")
+            alert = f"<pre>🚨 RATE LIMIT ATTEMPT 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 TRIED: {display_query}\n⚙️ TYPE : {query_type}\n⏰ TIME : {t}\n{LINE}</pre>"
+            notify_admins(alert)
         return bot.edit_message_text(text=f"<pre>🚫 RATE LIMIT REACHED\n{LINE}\nTARGET : {display_query}\nSTATUS : Today's search limit reached for this feature.\n\n👉 Please try again tomorrow.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
 
     if found_any:
-        if user_id != YOUR_CHAT_ID and user_id != PAID_USER_ID:
+        if user_id not in ADMIN_IDS and user_id != PAID_USER_ID:
             current_credits = get_user_credits(user_id)
             update_user_credits(user_id, current_credits - 1)
         today_str = time.strftime("%Y-%m-%d")
@@ -708,27 +713,22 @@ def prompt_search(message):
         except Exception as e:
             print(f"HTML ERROR: {e}")
 
-        if user_id != YOUR_CHAT_ID:
-            try:
-                log_text = f"<pre>🚨 NEW SEARCH (SUCCESS) 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
-                bot.send_message(YOUR_CHAT_ID, log_text, parse_mode='HTML')
-            except: pass
+        if not is_admin(user_id):
+            log_text = f"<pre>🚨 NEW SEARCH (SUCCESS) 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
+            notify_admins(log_text)
     else:
-          ACTIVE_STATES[user_id] = None
+        ACTIVE_STATES[user_id] = None
         bot.edit_message_text(text=f"<pre>🔴 DATA NOT FOUND\n{LINE}\nTARGET : {display_query}\nSTATUS : NO RECORDS.\n\n✅ No credits deducted.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
-        if user_id != YOUR_CHAT_ID:
-            try:
-                log_text = f"<pre>🚨 NEW SEARCH (FAILED) 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
-                bot.send_message(YOUR_CHAT_ID, log_text, parse_mode='HTML')
-            except: pass
-
-@bot.message_handler(func=lambda message: True)
+        if not is_admin(user_id):
+            log_text = f"<pre>🚨 NEW SEARCH (FAILED) 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
+            notify_admins(log_text)
+            @bot.message_handler(func=lambda message: True)
 def invalid_input(message):
     if message.text.startswith("✅") or message.text.startswith("🔴"):
         prompt_search(message)
     elif message.text in ["📖 How to Use", "🛒 Buy Credits", "🎁 Daily Claim", "📊 My Credits", "🎟️ Redeem Code"]:
         static_menus(message)
-    elif message.text == "👑 ADMIN PANEL" and str(message.from_user.id) == YOUR_CHAT_ID:
+    elif message.text == "👑 ADMIN PANEL" and is_admin(message.from_user.id):
         show_admin_panel(message)
     else:
         if not is_authorized(message.from_user.id): return send_access_denied(message)
