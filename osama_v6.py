@@ -722,7 +722,7 @@ def process_api_request(message, query_type, apis):
         if not is_admin(user_id):
             log_text = f"<pre>🚨 NEW SEARCH (FAILED) 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
             notify_admins(log_text)
-            @bot.message_handler(func=lambda message: True)
+@bot.message_handler(func=lambda message: True)
 def invalid_input(message):
     if message.text.startswith("✅") or message.text.startswith("🔴"):
         prompt_search(message)
