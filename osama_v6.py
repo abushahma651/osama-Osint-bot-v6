@@ -411,7 +411,7 @@ def process_redeem(msg):
         del REDEEM_CODES[code]
         bot.reply_to(msg, f"<pre>🎉 CODE REDEEMED\n{LINE}\n+{amount} CREDITS\nBALANCE : {get_user_credits(user_id)}\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
-        @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
+@bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
     if BOT_STATUS["maintenance"] and not is_admin(message.from_user.id):
