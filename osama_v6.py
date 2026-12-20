@@ -655,7 +655,7 @@ def process_api_request(message, query_type, apis):
                         rec["Network / Region"] = record.get('Network / Region', 'N/A')
                         rec["Address"] = record.get('Adres', 'N/A')
                         records_for_html.append(rec)
-                        formatted = f"--- RECORD {record_counter} ---\n👤 Name: {rec['Full Name']}\n👨 Father: {rec['Father's Name']}\n📱 Mobile: {rec['Mobile']}\n"
+                        formatted = f"--- RECORD {record_counter} ---\n👤 Name: {rec['Full Name']}\n👨 Father: {rec['Fathers Name']}\n📱 Mobile: {rec['Mobile']}\n"
                         if rec.get("Alt Mobiles"): formatted += f"📞 Alt Mobiles: {rec['Alt Mobiles']}\n"
                         formatted += f"🆔 Aadhaar: {rec['Aadhaar']}\n🌍 Region: {rec['Network / Region']}\n🏠 Address: {rec['Address']}\n"
                         all_api_data.append(formatted); found_any = True; record_counter += 1
