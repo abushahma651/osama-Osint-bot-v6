@@ -163,19 +163,92 @@ def auto_disable_api(query_type, reason):
         alert = f"<pre>🚨 SYSTEM ALERT 🚨\n{LINE}\n🔻 Feature : {query_type}\n⚠️ Reason : {reason}\n🕒 Time : {t}\n✅ Action : Feature auto-disabled.\n👉 Re-enable from Admin Panel.\n{LINE}</pre>"
         notify_admins(alert)
 
+def flatten_json_to_records(data, query_type):
+    results = []
+    if not isinstance(data, dict):
+        return results
+
+    if query_type == "MOBILE":
+        details = data.get("data", {}).get("Main\u2260details", {}).get("Details", [])
+        for record in details:
+            rec = {}
+            for k, v in record.items():
+                if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
+                    key = k.replace("Adres", "Address").replace("Mobile 2", "Alt Mobile 2").replace("Mobile 3", "Alt Mobile 3")
+                    rec[key] = v
+            if rec:
+                results.append(rec)
+    elif query_type == "TG_LOOKUP":
+        tg_data = data.get("data", {})
+        if tg_data:
+            results.append({
+                "Owner Number": tg_data.get("Owner\u2260Num", tg_data.get("Owner≠Num", "N/A")),
+                "Telegram ID": tg_data.get("TG -ID", "N/A"),
+                "Country": tg_data.get("Country", "N/A")
+            })
+    elif query_type == "VEHICLE_INFO":
+        fields = data.get("result", {}).get("fields", {})
+        if fields:
+            results.append({k.replace("_", " ").title(): v for k, v in fields.items() if v})
+    elif query_type == "AADHAAR":
+        for rec in data.get("result", {}).get("records", []):
+            clean = {}
+            for k, v in rec.items():
+                if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
+                    clean[k.replace("_", " ").title()] = v
+            if clean:
+                results.append(clean)
+    elif query_type == "FAMILY":
+        fields = data.get("result", {}).get("fields", {})
+        if fields:
+            clean = {}
+            for k, v in fields.items():
+                if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
+                    clean[k.replace("_", " ").title()] = v
+            if clean:
+                results.append(clean)
+
+    return results
+
+
 def generate_html_report(query_type, display_query, records, raw_data):
     now = time.strftime("%Y-%m-%d %H:%M:%S")
     title = "Number Lookup" if query_type == "MOBILE" else query_type.replace("_", " ").title()
-    rows_html = ""
+
+    clean_records = []
     if records:
-        for idx, rec in enumerate(records, 1):
-            fields_html = ""
-            for k, v in rec.items():
-                if str(v).strip() and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
-                    fields_html += f'<div class="field"><span class="key">{k}</span><span class="val">{v}</span></div>'
-            rows_html += f'<details class="record" open><summary><span class="rec-title">Record {idx}</span><span class="rec-count">{len(rec)} fields</span></summary><div class="fields">{fields_html}</div></details>'
+        for rec in records:
+            if list(rec.keys()) == ["Raw Data"]:
+                try:
+                    parsed = json.loads(rec["Raw Data"])
+                    clean_records.extend(flatten_json_to_records(parsed, query_type))
+                except Exception:
+                    clean_records.append(rec)
+            else:
+                clean_records.append(rec)
     else:
-        rows_html = f'<div class="no-data">{raw_data if raw_data else "No records available."}</div>'
+        try:
+            parsed = json.loads(raw_data) if isinstance(raw_data, str) else raw_data
+            clean_records.extend(flatten_json_to_records(parsed, query_type))
+        except Exception:
+            clean_records.append({"Raw Data": str(raw_data)[:1500]})
+
+    if not clean_records:
+        clean_records = [{"Info": "No structured data available."}]
+
+    rows_html = ""
+    for idx, rec in enumerate(clean_records, 1):
+        fields_html = ""
+        for k, v in rec.items():
+            if str(v).strip() and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
+                fields_html += f'<div class="field"><span class="key">{k}</span><span class="val">{v}</span></div>'
+        rows_html += (
+            f'<details class="record" open>'
+            f'<summary><span class="rec-title">Record {idx}</span>'
+            f'<span class="rec-count">{len(rec)} fields</span></summary>'
+            f'<div class="fields">{fields_html}</div></details>'
+        )
+
     html = f'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -209,7 +282,7 @@ details.record summary .rec-count {{ font-size:12px; color:#9dc0e2; font-weight:
 <div class="container">
   <div class="topbar">
     <h1>{title}</h1>
-    <div class="meta">{len(records)} records &middot; {now} IST</div>
+    <div class="meta">{len(clean_records)} records &middot; {now} IST</div>
   </div>
   {rows_html}
   <div class="footer">
@@ -707,11 +780,12 @@ def process_api_request(message, query_type, apis):
         ACTIVE_STATES[user_id] = None
 
         try:
-            html_file = generate_html_report(query_type, display_query, records_for_html, "\n".join(all_api_data))
-            bot.send_document(message.chat.id, open(html_file, "rb"), caption=f"<pre>🔍 Query : {display_query}\n⚙️ Type : {query_type}\n🌐 Open in browser for clean UI.</pre>", parse_mode='HTML')
-            os.remove(html_file)
-        except Exception as e:
-            print(f"HTML ERROR: {e}")
+           html_file = generate_html_report(query_type, display_query, records_for_html, "\n".join(all_api_data))
+           doc_msg = bot.send_document(message.chat.id, open(html_file, "rb"), caption=f"<pre>🔍 Query : {display_query}\n⚙️ Type : {query_type}\n🌐 Open in browser for clean UI.</pre>", parse_mode='HTML')
+           threading.Thread(target=delete_message_later, args=(message.chat.id, doc_msg.message_id, 60)).start()
+           os.remove(html_file)
+         except Exception as e:
+           print(f"HTML ERROR: {e}")
 
         if not is_admin(user_id):
             log_text = f"<pre>🚨 NEW SEARCH (SUCCESS) 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
