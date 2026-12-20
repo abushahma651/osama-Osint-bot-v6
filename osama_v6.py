@@ -784,7 +784,7 @@ def process_api_request(message, query_type, apis):
            doc_msg = bot.send_document(message.chat.id, open(html_file, "rb"), caption=f"<pre>🔍 Query : {display_query}\n⚙️ Type : {query_type}\n🌐 Open in browser for clean UI.</pre>", parse_mode='HTML')
            threading.Thread(target=delete_message_later, args=(message.chat.id, doc_msg.message_id, 60)).start()
            os.remove(html_file)
-         except Exception as e:
+        except Exception as e:
            print(f"HTML ERROR: {e}")
 
         if not is_admin(user_id):
