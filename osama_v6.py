@@ -15,7 +15,7 @@ YOUR_CHAT_ID = str(os.environ.get('CHAT_ID'))
 bot = telebot.TeleBot(BOT_TOKEN)
 
 OWNER_NAME = "Osama"
-PAID_USER_ID = "8531478548","5176236130"
+PAID_USER_ID = "8531478548"
 CO_OWNER_ID = "6700078527"
 
 conn = sqlite3.connect("nerd_vip.db", check_same_thread=False)
@@ -56,7 +56,7 @@ API_STATUS = {
 
 ALLOWED_USERS = [
     YOUR_CHAT_ID, "8707785706", "8898567917", "6700078527",
-    "5704555109", "901112667", "8659201578", "8531478548","5176236130"
+    "5704555109", "901112667", "8659201578", "8531478548"
 ]
 
 ADMIN_IDS = [YOUR_CHAT_ID, CO_OWNER_ID]
@@ -169,12 +169,21 @@ def flatten_json_to_records(data, query_type):
         return results
 
     if query_type == "MOBILE":
-        details = data.get("data", {}).get("Main\u2260details", {}).get("Details", [])
-        for record in details:
+        main_details = data.get("data", {}).get("Main\u2260details", {}).get("Details", [])
+        for record in main_details:
             rec = {}
             for k, v in record.items():
                 if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
-                    key = k.replace("Adres", "Address").replace("Mobile 2", "Alt Mobile 2").replace("Mobile 3", "Alt Mobile 3")
+                    key = k.replace("Adres", "Address")
+                    rec[key] = v
+            if rec:
+                results.append(rec)
+        data2_details = data.get("data", {}).get("Data-2", {}).get("Details", [])
+        for record in data2_details:
+            rec = {}
+            for k, v in record.items():
+                if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
+                    key = k.replace("Adres", "Address")
                     rec[key] = v
             if rec:
                 results.append(rec)
@@ -210,7 +219,6 @@ def flatten_json_to_records(data, query_type):
 
     return results
 
-
 def generate_html_report(query_type, display_query, records, raw_data):
     now = time.strftime("%Y-%m-%d %H:%M:%S")
     title = "Number Lookup" if query_type == "MOBILE" else query_type.replace("_", " ").title()
@@ -241,7 +249,8 @@ def generate_html_report(query_type, display_query, records, raw_data):
         fields_html = ""
         for k, v in rec.items():
             if str(v).strip() and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
-                fields_html += f'<div class="field"><span class="key">{k}</span><span class="val">{v}</span></div>'
+                val_class = "val highlight" if any(x in k.lower() for x in ["phone", "mobile", "document", "passport", "aadhaar", "email"]) else "val"
+                fields_html += f'<div class="field"><span class="key">{k}</span><span class="{val_class}">{v}</span></div>'
         rows_html += (
             f'<details class="record" open>'
             f'<summary><span class="rec-title">Record {idx}</span>'
@@ -271,6 +280,7 @@ details.record summary .rec-count {{ font-size:12px; color:#9dc0e2; font-weight:
 .field:last-child {{ border-bottom:none; }}
 .key {{ color:#8fb7dd; font-size:13px; min-width:180px; flex:0 0 180px; }}
 .val {{ color:#ffffff; font-size:14px; word-break:break-word; flex:1; }}
+.val.highlight {{ color:#4dffb8; font-weight:600; }}
 .footer {{ margin-top:18px; padding:14px 16px; background:#0d2138; border:1px solid #1f4a73; border-radius:12px; text-align:center; font-size:13px; color:#a9c6e4; }}
 .footer b {{ color:#6ec2ff; }}
 .watermark {{ font-size:11px; color:#54708a; margin-top:4px; }}
@@ -281,8 +291,8 @@ details.record summary .rec-count {{ font-size:12px; color:#9dc0e2; font-weight:
 <body>
 <div class="container">
   <div class="topbar">
-    <h1>{title}</h1>
-    <div class="meta">{len(clean_records)} records &middot; {now} IST</div>
+    <h1>{title} | REPORT</h1>
+    <div class="meta">Search: {display_query} &middot; {len(clean_records)} records &middot; {now} IST</div>
   </div>
   {rows_html}
   <div class="footer">
@@ -296,7 +306,7 @@ details.record summary .rec-count {{ font-size:12px; color:#9dc0e2; font-weight:
     with open(fname, "w", encoding="utf-8") as f:
         f.write(html)
     return fname
-@bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and is_admin(message.from_user.id))
+    @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and is_admin(message.from_user.id))
 def show_admin_panel(message):
     bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
 
@@ -484,7 +494,7 @@ def process_redeem(msg):
         del REDEEM_CODES[code]
         bot.reply_to(msg, f"<pre>🎉 CODE REDEEMED\n{LINE}\n+{amount} CREDITS\nBALANCE : {get_user_credits(user_id)}\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
     else: bot.reply_to(msg, "<pre>❌ Invalid or Expired Code.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
-@bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
+        @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
     if BOT_STATUS["maintenance"] and not is_admin(message.from_user.id):
@@ -518,7 +528,7 @@ def prompt_search(message):
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "FAMILY", FAMILY_APIS)
     elif "TG → NUMBER" in btn_text:
         if is_off("TG_LOOKUP"): return
-        text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 250 searches.</i></pre>"
+        text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 800 searches.</i></pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
 
 def process_api_request(message, query_type, apis):
@@ -728,7 +738,8 @@ def process_api_request(message, query_type, apis):
                         rec["Network / Region"] = record.get('Network / Region', 'N/A')
                         rec["Address"] = record.get('Adres', 'N/A')
                         records_for_html.append(rec)
-                        formatted = f"--- RECORD {record_counter} ---\n👤 Name: {rec['Full Name']}\n👨 Father: {rec['Fathers Name']}\n📱 Mobile: {rec['Mobile']}\n"
+                        f_name = rec.get("Father's Name", "N/A")
+                        formatted = f"--- RECORD {record_counter} ---\n👤 Name: {rec['Full Name']}\n👨 Father: {f_name}\n📱 Mobile: {rec['Mobile']}\n"
                         if rec.get("Alt Mobiles"): formatted += f"📞 Alt Mobiles: {rec['Alt Mobiles']}\n"
                         formatted += f"🆔 Aadhaar: {rec['Aadhaar']}\n🌍 Region: {rec['Network / Region']}\n🏠 Address: {rec['Address']}\n"
                         all_api_data.append(formatted); found_any = True; record_counter += 1
@@ -780,12 +791,12 @@ def process_api_request(message, query_type, apis):
         ACTIVE_STATES[user_id] = None
 
         try:
-           html_file = generate_html_report(query_type, display_query, records_for_html, "\n".join(all_api_data))
-           doc_msg = bot.send_document(message.chat.id, open(html_file, "rb"), caption=f"<pre>🔍 Query : {display_query}\n⚙️ Type : {query_type}\n🌐 Open in browser for clean UI.</pre>", parse_mode='HTML')
-           threading.Thread(target=delete_message_later, args=(message.chat.id, doc_msg.message_id, 60)).start()
-           os.remove(html_file)
+            html_file = generate_html_report(query_type, display_query, records_for_html, "\n".join(all_api_data))
+            doc_msg = bot.send_document(message.chat.id, open(html_file, "rb"), caption=f"<pre>🔍 Query : {display_query}\n⚙️ Type : {query_type}\n🌐 Open in browser for clean UI.</pre>", parse_mode='HTML')
+            threading.Thread(target=delete_message_later, args=(message.chat.id, doc_msg.message_id, 60)).start()
+            os.remove(html_file)
         except Exception as e:
-           print(f"HTML ERROR: {e}")
+            print(f"HTML ERROR: {e}")
 
         if not is_admin(user_id):
             log_text = f"<pre>🚨 NEW SEARCH (SUCCESS) 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
@@ -796,7 +807,7 @@ def process_api_request(message, query_type, apis):
         if not is_admin(user_id):
             log_text = f"<pre>🚨 NEW SEARCH (FAILED) 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
             notify_admins(log_text)
-@bot.message_handler(func=lambda message: True)
+            @bot.message_handler(func=lambda message: True)
 def invalid_input(message):
     if message.text.startswith("✅") or message.text.startswith("🔴"):
         prompt_search(message)
