@@ -99,8 +99,7 @@ def update_user_credits(user_id, amount):
     conn.commit()
 
 def generate_code(length=8):
-    return ''.join(random.choice(string.ascii_uppercase + string.DIGITS) for i in range(length))
-
+    return ''.join(random.choice(string.ascii_uppercase + string.digits) for i in range(length))
 def main_menu(user_id):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     markup.row(get_btn_name("MOBILE", "📱 NUM LOOKUP"), get_btn_name("TG_LOOKUP", "🧠 TG → NUMBER"))
