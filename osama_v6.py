@@ -54,9 +54,12 @@ API_STATUS = {
     "MOBILE": True, "AADHAAR": True, "VEHICLE_INFO": True, "FAMILY": True, "TG_LOOKUP": True
 }
 
+AUTO_DISABLE_TRACK = {}
+PER_USER_LAST_SEARCH = {}
+
 ALLOWED_USERS = [
     YOUR_CHAT_ID, "8707785706", "8898567917", "6700078527",
-    "5704555109", "901112667", "8659201578", "8531478548","7503430092",
+    "5704555109", "901112667", "8659201578", "8531478548"
 ]
 
 ADMIN_IDS = [YOUR_CHAT_ID, CO_OWNER_ID]
@@ -547,7 +550,7 @@ def prompt_search(message):
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "FAMILY", FAMILY_APIS)
     elif "TG → NUMBER" in btn_text:
         if is_off("TG_LOOKUP"): return
-        text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 800 searches.</i></pre>"
+        text = f"<pre>🧠 TG → NUMBER\n{LINE}\nSend Telegram ID, Username (e.g. @username) or Link:\n\n⚠️ <i>Note: Daily limit is 500 searches.</i></pre>"
         bot.register_next_step_handler(bot.reply_to(message, text, parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
 
 def process_api_request(message, query_type, apis):
@@ -572,6 +575,13 @@ def process_api_request(message, query_type, apis):
         if credits < 1:
             ACTIVE_STATES[user_id] = None
             return bot.reply_to(message, "<pre>❌ ERROR: INSUFFICIENT CREDITS.\nYou need 1 credit to search.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+
+    last_search = PER_USER_LAST_SEARCH.get(user_id, 0)
+    if time.time() - last_search < 3:
+        wait_sec = int(3 - (time.time() - last_search)) + 1
+        ACTIVE_STATES[user_id] = None
+        return bot.reply_to(message, f"<pre>⏳ COOLDOWN\n{LINE}\nPlease wait {wait_sec}s before next search.\n{LINE}</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
+    PER_USER_LAST_SEARCH[user_id] = time.time()
 
     if query_type == "MOBILE":
         clean_num = query.replace("+91", "").replace(" ", "")
@@ -652,15 +662,44 @@ def process_api_request(message, query_type, apis):
             final_url_query = formatted_query if query_type == "MOBILE" else query
             if query_type == "MOBILE" and str(final_url_query).startswith("91"): final_url_query = "+" + str(final_url_query)
             url = api["url"].format(final_url_query)
-            headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36', 'Accept': 'application/json'}
-            res = requests.get(url, headers=headers, timeout=25)
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+                'Accept': 'application/json, text/plain, */*',
+                'Accept-Language': 'en-US,en;q=0.9',
+                'Referer': 'https://dark-info.site/',
+                'Origin': 'https://dark-info.site'
+            }
+            res = None
+            for attempt in range(3):
+                try:
+                    res = requests.get(url, headers=headers, timeout=25)
+                    if res.status_code == 429:
+                        time.sleep(3)
+                        continue
+                    if res.status_code != 200:
+                        time.sleep(2)
+                        continue
+                    break
+                except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+                    time.sleep(2)
+                    continue
+
+            if res is None:
+                AUTO_DISABLE_TRACK[query_type] = AUTO_DISABLE_TRACK.get(query_type, 0) + 1
+                if AUTO_DISABLE_TRACK[query_type] >= 3:
+                    auto_disable_api(query_type, "Service Temporarily Unavailable")
+                    threading.Timer(120, lambda k=query_type: API_STATUS.update({k: True})).start()
+                continue
 
             if res.status_code == 429:
                 rate_limit_hit = True
                 break
             elif res.status_code != 200:
-                auto_disable_api(query_type, "Service Temporarily Unavailable")
-                break
+                AUTO_DISABLE_TRACK[query_type] = AUTO_DISABLE_TRACK.get(query_type, 0) + 1
+                if AUTO_DISABLE_TRACK[query_type] >= 3:
+                    auto_disable_api(query_type, "Service Temporarily Unavailable")
+                    threading.Timer(120, lambda k=query_type: API_STATUS.update({k: True})).start()
+                continue
 
             try: data = res.json()
             except Exception: data = res.text
@@ -670,10 +709,14 @@ def process_api_request(message, query_type, apis):
                     rate_limit_hit = True
                     break
                 if any(x in response_str for x in ["under maintenance", "maintenance mode", "service unavailable", "system is under", "server error"]):
-                    auto_disable_api(query_type, "Service Temporarily Unavailable")
-                    break
+                    AUTO_DISABLE_TRACK[query_type] = AUTO_DISABLE_TRACK.get(query_type, 0) + 1
+                    if AUTO_DISABLE_TRACK[query_type] >= 3:
+                        auto_disable_api(query_type, "Service Temporarily Unavailable")
+                        threading.Timer(120, lambda k=query_type: API_STATUS.update({k: True})).start()
+                    continue
 
                 status_val = str(get_ci(data, "status", "Status") or "").lower() if isinstance(data, dict) else ""
+                if status_val == "ok": status_val = "success"
 
                 if query_type == "TG_LOOKUP" and isinstance(data, dict) and status_val == "success":
                     tg_data = get_ci(data, "data", "Data") or {}
@@ -749,7 +792,6 @@ def process_api_request(message, query_type, apis):
                     inner = get_ci(data, "Data", "data") or {}
                     main_part = get_ci(inner, "Main\u2260details", "Main≠details", "Maindetails", "Main") or {}
                     details = get_ci(main_part, "Details", "details") or []
-                    
                     for record in details:
                         if not isinstance(record, dict): continue
                         rec = {}
@@ -759,14 +801,12 @@ def process_api_request(message, query_type, apis):
                         address = get_ci(record, 'Adres', 'Address') or 'N/A'
                         doc_num = get_ci(record, 'Document Number', 'Passportnumber', 'Aadhaar', 'Document') or 'N/A'
                         network = get_ci(record, 'Network / Region', 'Network', 'Region') or 'N/A'
-
                         alt_mobiles = []
                         for k, v in record.items():
                             kl = str(k).lower()
                             if ("mobile" in kl or "phone" in kl) and v and str(v) != str(primary_phone) and str(v).upper() not in ['N/A', 'NA', 'NONE', '']:
                                 if str(v) not in alt_mobiles:
                                     alt_mobiles.append(str(v))
-
                         rec["Full Name"] = full_name
                         rec["Father's Name"] = father_name
                         rec["Phone"] = primary_phone
@@ -776,7 +816,6 @@ def process_api_request(message, query_type, apis):
                         rec["Network / Region"] = network
                         rec["Address"] = address
                         records_for_html.append(rec)
-
                         formatted = f"--- RECORD {record_counter} ---\n"
                         formatted += f"👤 Full Name: {full_name}\n"
                         formatted += f"👨 Father's Name: {father_name}\n"
@@ -786,9 +825,7 @@ def process_api_request(message, query_type, apis):
                         formatted += f"🪪 Document Number: {doc_num}\n"
                         formatted += f"🌐 Network / Region: {network}\n"
                         formatted += f"🏠 Address: {address}\n"
-                        all_api_data.append(formatted)
-                        found_any = True
-                        record_counter += 1
+                        all_api_data.append(formatted); found_any = True; record_counter += 1
 
                     data2_part = get_ci(inner, "Data-2", "data-2", "Data2") or {}
                     details2 = get_ci(data2_part, "Details", "details") or []
@@ -800,7 +837,6 @@ def process_api_request(message, query_type, apis):
                         address = get_ci(record, 'Adres', 'Address', 'Country') or 'N/A'
                         reg_date = get_ci(record, 'Thedateofregistration', 'Reg Date') or 'N/A'
                         ip_val = get_ci(record, 'Ip', 'IP') or 'N/A'
-
                         if email != 'N/A': rec["Email"] = email
                         if phone != 'N/A': rec["Phone"] = phone
                         if address != 'N/A': rec["Address"] = address
@@ -814,9 +850,7 @@ def process_api_request(message, query_type, apis):
                             if address != 'N/A': formatted += f"🏠 Address: {address}\n"
                             if reg_date != 'N/A': formatted += f"📅 Reg Date: {reg_date}\n"
                             if ip_val != 'N/A': formatted += f"🌍 IP: {ip_val}\n"
-                            all_api_data.append(formatted)
-                            found_any = True
-                            record_counter += 1
+                            all_api_data.append(formatted); found_any = True; record_counter += 1
                 else:
                     json_str = json.dumps(data, indent=2)
                     clean_lines = [line for line in json_str.split('\n') if not any(x in line.lower() for x in ["ronak", "powered", "support", "api_developer", "proportalx", "timestamp", "requests today", "request limit", "response_time", "relevance_score", "source", "row_id"])]
@@ -824,18 +858,20 @@ def process_api_request(message, query_type, apis):
                     if len(clean_json) > 20 and "error" not in clean_json.lower():
                         all_api_data.append(f"--- RECORD {record_counter} ---\n{clean_json[:1500]}")
                         records_for_html.append({"Raw Data": clean_json[:1500]})
-                        found_any = True
-                        record_counter += 1
+                        found_any = True; record_counter += 1
             else:
                 if len(str(data)) > 20 and "error" not in str(data).lower():
                     all_api_data.append(f"--- RECORD {record_counter} ---\n{str(data)[:2000]}")
                     records_for_html.append({"Raw Data": str(data)[:2000]})
-                    found_any = True
-                    record_counter += 1
-        except requests.exceptions.Timeout:
-            auto_disable_api(query_type, "Service Temporarily Unavailable")
+                    found_any = True; record_counter += 1
         except Exception:
-            auto_disable_api(query_type, "Service Temporarily Unavailable")
+            AUTO_DISABLE_TRACK[query_type] = AUTO_DISABLE_TRACK.get(query_type, 0) + 1
+            if AUTO_DISABLE_TRACK[query_type] >= 3:
+                auto_disable_api(query_type, "Service Temporarily Unavailable")
+                threading.Timer(120, lambda k=query_type: API_STATUS.update({k: True})).start()
+            continue
+
+    AUTO_DISABLE_TRACK[query_type] = 0
 
     if records_for_html and not all_api_data:
         all_api_data.append("--- RECORD 1 ---\n" + str(records_for_html[0])[:1500])
