@@ -163,53 +163,72 @@ def auto_disable_api(query_type, reason):
         alert = f"<pre>🚨 SYSTEM ALERT 🚨\n{LINE}\n🔻 Feature : {query_type}\n⚠️ Reason : {reason}\n🕒 Time : {t}\n✅ Action : Feature auto-disabled.\n👉 Re-enable from Admin Panel.\n{LINE}</pre>"
         notify_admins(alert)
 
+def get_ci(d, *keys):
+    if not isinstance(d, dict): return None
+    lower_map = {str(k).lower(): v for k, v in d.items()}
+    for k in keys:
+        if str(k).lower() in lower_map:
+            return lower_map[str(k).lower()]
+    return None
+
 def flatten_json_to_records(data, query_type):
     results = []
     if not isinstance(data, dict):
         return results
 
     if query_type == "MOBILE":
-        main_details = data.get("data", {}).get("Main\u2260details", {}).get("Details", [])
-        for record in main_details:
-            rec = {}
-            for k, v in record.items():
-                if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
-                    key = k.replace("Adres", "Address")
-                    rec[key] = v
-            if rec:
-                results.append(rec)
-        data2_details = data.get("data", {}).get("Data-2", {}).get("Details", [])
-        for record in data2_details:
-            rec = {}
-            for k, v in record.items():
-                if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
-                    key = k.replace("Adres", "Address")
-                    rec[key] = v
-            if rec:
-                results.append(rec)
+        inner = get_ci(data, "Data", "data")
+        if isinstance(inner, dict):
+            main_part = get_ci(inner, "Main\u2260details", "Main≠details", "Maindetails", "Main")
+            if isinstance(main_part, dict):
+                details = get_ci(main_part, "Details", "details")
+                if isinstance(details, list):
+                    for record in details:
+                        rec = {}
+                        for k, v in record.items():
+                            if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
+                                rec[k] = v
+                        if rec:
+                            results.append(rec)
+            data2_part = get_ci(inner, "Data-2", "data-2", "Data2")
+            if isinstance(data2_part, dict):
+                details2 = get_ci(data2_part, "Details", "details")
+                if isinstance(details2, list):
+                    for record in details2:
+                        rec = {}
+                        for k, v in record.items():
+                            if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
+                                rec[k] = v
+                        if rec:
+                            results.append(rec)
     elif query_type == "TG_LOOKUP":
-        tg_data = data.get("data", {})
-        if tg_data:
+        tg_data = get_ci(data, "data", "Data") or {}
+        if isinstance(tg_data, dict):
             results.append({
-                "Owner Number": tg_data.get("Owner\u2260Num", tg_data.get("Owner≠Num", "N/A")),
-                "Telegram ID": tg_data.get("TG -ID", "N/A"),
-                "Country": tg_data.get("Country", "N/A")
+                "Owner Number": get_ci(tg_data, "Owner\u2260Num", "Owner≠Num", "OwnerNum") or "N/A",
+                "Telegram ID": get_ci(tg_data, "TG -ID", "TG-ID", "TelegramID") or "N/A",
+                "Country": get_ci(tg_data, "Country") or "N/A"
             })
     elif query_type == "VEHICLE_INFO":
-        fields = data.get("result", {}).get("fields", {})
-        if fields:
+        res_obj = get_ci(data, "result", "Result") or {}
+        fields = get_ci(res_obj, "fields", "Fields") or {}
+        if isinstance(fields, dict):
             results.append({k.replace("_", " ").title(): v for k, v in fields.items() if v})
     elif query_type == "AADHAAR":
-        for rec in data.get("result", {}).get("records", []):
-            clean = {}
-            for k, v in rec.items():
-                if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
-                    clean[k.replace("_", " ").title()] = v
-            if clean:
-                results.append(clean)
+        res_obj = get_ci(data, "result", "Result") or {}
+        records = get_ci(res_obj, "records", "Records") or []
+        if isinstance(records, list):
+            for rec in records:
+                clean = {}
+                for k, v in rec.items():
+                    if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
+                        clean[k.replace("_", " ").title()] = v
+                if clean:
+                    results.append(clean)
     elif query_type == "FAMILY":
-        fields = data.get("result", {}).get("fields", {})
-        if fields:
+        res_obj = get_ci(data, "result", "Result") or {}
+        fields = get_ci(res_obj, "fields", "Fields") or {}
+        if isinstance(fields, dict):
             clean = {}
             for k, v in fields.items():
                 if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
@@ -249,7 +268,7 @@ def generate_html_report(query_type, display_query, records, raw_data):
         fields_html = ""
         for k, v in rec.items():
             if str(v).strip() and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
-                val_class = "val highlight" if any(x in k.lower() for x in ["phone", "mobile", "document", "passport", "aadhaar", "email"]) else "val"
+                val_class = "val highlight" if any(x in k.lower() for x in ["phone", "mobile", "document", "passport", "aadhaar", "email", "number"]) else "val"
                 fields_html += f'<div class="field"><span class="key">{k}</span><span class="{val_class}">{v}</span></div>'
         rows_html += (
             f'<details class="record" open>'
@@ -309,6 +328,7 @@ details.record summary .rec-count {{ font-size:12px; color:#9dc0e2; font-weight:
 @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and is_admin(message.from_user.id))
 def show_admin_panel(message):
     bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
+
 @bot.callback_query_handler(func=lambda call: call.data.startswith("adm_") or call.data.startswith("api_"))
 def admin_callbacks(call):
     if not is_admin(call.from_user.id):
@@ -566,42 +586,20 @@ def process_api_request(message, query_type, apis):
             msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING MOBILE:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
             time.sleep(5)
             data = FAKE_DATA
-            report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY : {query}\nTYPE : MOBILE\n{LINE}\n--- RECORD 1 ---\n"
-            report += "{\n"
-            report += '  "Status": "success",\n'
-            report += '  "Data": {\n'
-            report += '    "Main\\u2260details": {\n'
-            report += '      "Details": [\n'
-            report += "        {\n"
-            report += f'          "Phone": "91{data["mobile"]}",\n'
-            report += f'          "Phone 2": "91{data["mobile2"]}",\n'
-            report += f'          "Adres": "{data["address"]}",\n'
-            report += f'          "Document Number": "{data["aadhaar"]}",\n'
-            report += f'          "Full Name": "{data["name"]}",\n'
-            report += f'          "Father\'s Name": "{data["father"]}",\n'
-            report += f'          "Network / Region": "{data["circle"]}"\n'
-            report += "        }\n"
-            report += "      ]\n"
-            report += "    },\n"
-            report += '    "Data-2": {\n'
-            report += '      "Details": [\n'
-            report += "        {\n"
-            report += f'          "Email": "{data["email"]}",\n'
-            report += '          "Encryptedpassword": "0F927CB4CD56D020ACF16FB3D56E41A4BBE815BD59DF962A5DB7DC6A34FD24DC",\n'
-            report += f'          "Phone": "91{data["mobile"]}",\n'
-            report += f'          "Thedateofregistration": "{data["reg_date"]} 13:00:11",\n'
-            report += f'          "Ip": "{data["ip"]}",\n'
-            report += '          "Full Name": "ERRDEL",\n'
-            report += '          "Currency": "INR",\n'
-            report += '          "Sum": "0",\n'
-            report += '          "Country": "IN"\n'
-            report += "        }\n"
-            report += "      ]\n"
-            report += "    }\n"
-            report += "  },\n"
-            report += '  "M-s-g": "Data retrieved successfully :-",\n'
-            report += '  "Meta": {\n  }\n'
-            report += "}\n"
+            report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY : {query}\nTYPE : MOBILE\n{LINE}\n"
+            report += f"--- RECORD 1 ---\n"
+            report += f"👤 Full Name : {data['name']}\n"
+            report += f"👨 Father's Name : {data['father']}\n"
+            report += f"📱 Phone : 91{data['mobile']}\n"
+            report += f"📞 Mobile 2 : 91{data['mobile2']}\n"
+            report += f"🪪 Document Number : {data['aadhaar']}\n"
+            report += f"🌐 Network / Region : {data['circle']}\n"
+            report += f"🏠 Address : {data['address']}\n"
+            report += f"\n--- RECORD 2 (DATA-2) ---\n"
+            report += f"📧 Email : {data['email']}\n"
+            report += f"📱 Phone : 91{data['mobile']}\n"
+            report += f"📅 Reg Date : {data['reg_date']}\n"
+            report += f"🌍 IP : {data['ip']}\n"
             report += f"{LINE}\nBy : Osama\n{LINE}\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
             sent_msg = bot.send_message(message.chat.id, report, parse_mode='HTML', reply_markup=result_menu())
             threading.Thread(target=delete_message_later, args=(message.chat.id, sent_msg.message_id, 60)).start()
@@ -675,11 +673,13 @@ def process_api_request(message, query_type, apis):
                     auto_disable_api(query_type, "Service Temporarily Unavailable")
                     break
 
-                if query_type == "TG_LOOKUP" and isinstance(data, dict) and data.get("status") == "success":
-                    tg_data = data.get("data", {})
-                    owner_num = tg_data.get("Owner\u2260Num", tg_data.get("Owner≠Num", "N/A"))
-                    tg_id = tg_data.get("TG -ID", "N/A")
-                    country = tg_data.get("Country", "N/A")
+                status_val = str(get_ci(data, "status", "Status") or "").lower() if isinstance(data, dict) else ""
+
+                if query_type == "TG_LOOKUP" and isinstance(data, dict) and status_val == "success":
+                    tg_data = get_ci(data, "data", "Data") or {}
+                    owner_num = get_ci(tg_data, "Owner\u2260Num", "Owner≠Num", "OwnerNum") or "N/A"
+                    tg_id = get_ci(tg_data, "TG -ID", "TG-ID", "TelegramID") or "N/A"
+                    country = get_ci(tg_data, "Country") or "N/A"
                     if not is_admin(user_id) and (str(owner_num) in PROTECTED_NUMBERS or str(tg_id) in PROTECTED_CHAT_IDS):
                         ACTIVE_STATES[user_id] = None
                         return bot.edit_message_text(text="<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
@@ -688,60 +688,135 @@ def process_api_request(message, query_type, apis):
                     formatted = f"--- RECORD {record_counter} ---\n📱 Owner Number : {owner_num}\n🆔 Telegram ID : {tg_id if tg_id != 'N/A' else query}\n🌍 Country : {country}\n"
                     all_api_data.append(formatted); found_any = True; record_counter += 1
                 elif query_type == "VEHICLE_INFO" and isinstance(data, dict):
-                    fields = data.get("result", {}).get("fields", {})
+                    res_obj = get_ci(data, "result", "Result") or {}
+                    fields = get_ci(res_obj, "fields", "Fields") or {}
                     if fields:
                         rec = {}
                         for k in ["owner", "reg", "make_model", "fuel", "reg_date", "address", "insurance"]:
-                            if fields.get(k): rec[k.title()] = fields.get(k)
+                            val = get_ci(fields, k, k.replace("_", " "))
+                            if val: rec[k.replace("_", " ").title()] = val
                         records_for_html.append(rec)
-                        formatted = f"--- RECORD {record_counter} ---\n👤 Owner: {fields.get('owner', 'N/A')}\n🚗 Vehicle: {fields.get('reg', 'N/A')}\n🏎️ Model: {fields.get('make_model', 'N/A')}\n⛽ Fuel: {fields.get('fuel', 'N/A')}\n📅 Reg Date: {fields.get('reg_date', 'N/A')}\n🏠 Address: {fields.get('address', 'N/A')}\n🛡️ Insurance: {fields.get('insurance', 'N/A')}\n"
+                        formatted = f"--- RECORD {record_counter} ---\n"
+                        for k, v in rec.items():
+                            formatted += f"• {k}: {v}\n"
                         all_api_data.append(formatted); found_any = True; record_counter += 1
                 elif query_type == "AADHAAR" and isinstance(data, dict):
-                    records = data.get("result", {}).get("records", [])
+                    res_obj = get_ci(data, "result", "Result") or {}
+                    records = get_ci(res_obj, "records", "Records") or []
                     for record in records:
-                        rec = {"Name": record.get('owner_name', 'N/A'), "Father": record.get("Father's Name") or record.get("father_name", "N/A"), "Mobile": record.get('mobile_no', 'N/A'), "Alt Mobile": record.get('alt_mobile', 'N/A'), "Aadhaar": record.get('aadhar_card_no', 'N/A'), "Circle": record.get('circle', 'N/A'), "Address": record.get('address', 'N/A')}
-                        if record.get('husband_name'): rec["Husband"] = record.get('husband_name')
-                        if record.get('wife_name'): rec["Wife"] = record.get('wife_name')
-                        if record.get('mother_name'): rec["Mother"] = record.get('mother_name')
+                        rec = {}
+                        name = get_ci(record, "owner_name", "Full Name") or 'N/A'
+                        father = get_ci(record, "Father's Name", "father_name", "Father") or 'N/A'
+                        mobile = get_ci(record, "mobile_no", "Mobile", "Phone") or 'N/A'
+                        alt_mobile = get_ci(record, "alt_mobile", "Alt Mobile") or 'N/A'
+                        aadhaar = get_ci(record, "aadhar_card_no", "Aadhaar", "Document Number") or 'N/A'
+                        circle = get_ci(record, "circle", "Circle") or 'N/A'
+                        address = get_ci(record, "address", "Address", "Adres") or 'N/A'
+                        rec["Name"] = name
+                        rec["Father"] = father
+                        rec["Mobile"] = mobile
+                        rec["Alt Mobile"] = alt_mobile
+                        rec["Aadhaar"] = aadhaar
+                        rec["Circle"] = circle
+                        rec["Address"] = address
+                        for extra_key in ["husband_name", "wife_name", "mother_name"]:
+                            ev = get_ci(record, extra_key)
+                            if ev: rec[extra_key.replace("_", " ").title()] = ev
                         records_for_html.append(rec)
-                        formatted = f"--- RECORD {record_counter} ---\n👤 Name: {rec['Name']}\n👨 Father: {rec['Father']}\n"
-                        if rec.get("Husband"): formatted += f"💑 Husband: {rec['Husband']}\n"
-                        if rec.get("Wife"): formatted += f"💑 Wife: {rec['Wife']}\n"
-                        if rec.get("Mother"): formatted += f"👩 Mother: {rec['Mother']}\n"
-                        formatted += f"📱 Mobile: {rec['Mobile']}\n📞 Alt Mobile: {rec['Alt Mobile']}\n🆔 Aadhaar: {rec['Aadhaar']}\n🌍 Circle: {rec['Circle']}\n🏠 Address: {rec['Address']}\n"
+                        formatted = f"--- RECORD {record_counter} ---\n"
+                        formatted += f"👤 Name: {name}\n👨 Father: {father}\n"
+                        for ek, ev in rec.items():
+                            if ek not in ["Name", "Father"]:
+                                formatted += f"• {ek}: {ev}\n"
                         all_api_data.append(formatted); found_any = True; record_counter += 1
                 elif query_type == "FAMILY" and isinstance(data, dict):
-                    fields = data.get("result", {}).get("fields", {})
+                    res_obj = get_ci(data, "result", "Result") or {}
+                    fields = get_ci(res_obj, "fields", "Fields") or {}
                     if fields:
-                        rec = {"Aadhaar": fields.get('aadhaar_mask', 'N/A'), "Address": fields.get('full_address', 'N/A'), "Family Count": fields.get('family_count', 'N/A')}
-                        for i in range(1, int(fields.get('family_count', 1)) + 1):
+                        rec = {"Aadhaar": get_ci(fields, "aadhaar_mask", "Aadhaar") or 'N/A', "Address": get_ci(fields, "full_address", "Address") or 'N/A', "Family Count": get_ci(fields, "family_count", "Family Count") or 'N/A'}
+                        formatted = f"--- RECORD {record_counter} ---\n🆔 Aadhaar: {rec['Aadhaar']}\n🏠 Address: {rec['Address']}\n👥 Family Count: {rec['Family Count']}\n"
+                        fc = int(rec["Family Count"]) if str(rec["Family Count"]).isdigit() else 1
+                        for i in range(1, fc + 1):
                             suffix = "" if i == 1 else f"_{i}"
-                            name = fields.get(f'name{suffix}', 'N/A')
+                            name = get_ci(fields, f'name{suffix}', f'Name{suffix}') or 'N/A'
+                            status = str(get_ci(fields, f'e_kyc_status{suffix}', f'Ekyc Status{suffix}') or 'N/A').replace("\\u2705", "✅")
                             if name != 'N/A':
                                 rec[f"Member {i}"] = name
+                                formatted += f"👤 Member {i}: {name} ({status})\n"
                         records_for_html.append(rec)
-                        formatted = f"--- RECORD {record_counter} ---\n🆔 Aadhaar: {rec['Aadhaar']}\n🏠 Address: {rec['Address']}\n👥 Family Count: {rec['Family Count']}\n"
-                        for i in range(1, int(fields.get('family_count', 1)) + 1):
-                            suffix = "" if i == 1 else f"_{i}"
-                            name = fields.get(f'name{suffix}', 'N/A')
-                            status = fields.get(f'e_kyc_status{suffix}', 'N/A').replace("\\u2705", "✅")
-                            if name != 'N/A': formatted += f"👤 Member {i}: {name} ({status})\n"
                         all_api_data.append(formatted); found_any = True; record_counter += 1
-                elif query_type == "MOBILE" and isinstance(data, dict) and data.get("status") == "success":
-                    details = data.get("data", {}).get("Main\u2260details", {}).get("Details", [])
+                elif query_type == "MOBILE" and isinstance(data, dict) and status_val == "success":
+                    inner = get_ci(data, "Data", "data") or {}
+                    main_part = get_ci(inner, "Main\u2260details", "Main≠details", "Maindetails", "Main") or {}
+                    details = get_ci(main_part, "Details", "details") or []
+                    
                     for record in details:
-                        rec = {"Full Name": record.get('Full Name', 'N/A'), "Father's Name": record.get("Father's Name") or record.get("father_name", "N/A"), "Mobile": record.get('Mobile', record.get('Phone', 'N/A'))}
-                        alt_mobiles = [str(v) for k, v in record.items() if k.startswith("Mobile ") and v and v != 'N/A']
-                        if alt_mobiles: rec["Alt Mobiles"] = ", ".join(alt_mobiles[:3])
-                        rec["Aadhaar"] = record.get('Document Number', 'N/A')
-                        rec["Network / Region"] = record.get('Network / Region', 'N/A')
-                        rec["Address"] = record.get('Adres', 'N/A')
+                        if not isinstance(record, dict): continue
+                        rec = {}
+                        full_name = get_ci(record, 'Full Name', 'Name') or 'N/A'
+                        father_name = get_ci(record, "Father's Name", "father_name", "Father") or 'N/A'
+                        primary_phone = get_ci(record, 'Phone', 'Mobile', 'Mobile 1') or 'N/A'
+                        address = get_ci(record, 'Adres', 'Address') or 'N/A'
+                        doc_num = get_ci(record, 'Document Number', 'Passportnumber', 'Aadhaar', 'Document') or 'N/A'
+                        network = get_ci(record, 'Network / Region', 'Network', 'Region') or 'N/A'
+
+                        alt_mobiles = []
+                        for k, v in record.items():
+                            kl = str(k).lower()
+                            if ("mobile" in kl or "phone" in kl) and v and str(v) != str(primary_phone) and str(v).upper() not in ['N/A', 'NA', 'NONE', '']:
+                                if str(v) not in alt_mobiles:
+                                    alt_mobiles.append(str(v))
+
+                        rec["Full Name"] = full_name
+                        rec["Father's Name"] = father_name
+                        rec["Phone"] = primary_phone
+                        if alt_mobiles:
+                            rec["Alt Mobiles"] = ", ".join(alt_mobiles)
+                        rec["Document Number"] = doc_num
+                        rec["Network / Region"] = network
+                        rec["Address"] = address
                         records_for_html.append(rec)
-                        f_name = rec.get("Father's Name", "N/A")
-                        formatted = f"--- RECORD {record_counter} ---\n👤 Name: {rec['Full Name']}\n👨 Father: {f_name}\n📱 Mobile: {rec['Mobile']}\n"
-                        if rec.get("Alt Mobiles"): formatted += f"📞 Alt Mobiles: {rec['Alt Mobiles']}\n"
-                        formatted += f"🆔 Aadhaar: {rec['Aadhaar']}\n🌍 Region: {rec['Network / Region']}\n🏠 Address: {rec['Address']}\n"
-                        all_api_data.append(formatted); found_any = True; record_counter += 1
+
+                        formatted = f"--- RECORD {record_counter} ---\n"
+                        formatted += f"👤 Full Name: {full_name}\n"
+                        formatted += f"👨 Father's Name: {father_name}\n"
+                        formatted += f"📱 Phone: {primary_phone}\n"
+                        if alt_mobiles:
+                            formatted += f"📞 Alt Mobiles: {', '.join(alt_mobiles)}\n"
+                        formatted += f"🪪 Document Number: {doc_num}\n"
+                        formatted += f"🌐 Network / Region: {network}\n"
+                        formatted += f"🏠 Address: {address}\n"
+                        all_api_data.append(formatted)
+                        found_any = True
+                        record_counter += 1
+
+                    data2_part = get_ci(inner, "Data-2", "data-2", "Data2") or {}
+                    details2 = get_ci(data2_part, "Details", "details") or []
+                    for record in details2:
+                        if not isinstance(record, dict): continue
+                        rec = {}
+                        email = get_ci(record, 'Email', 'Mail') or 'N/A'
+                        phone = get_ci(record, 'Phone', 'Mobile') or 'N/A'
+                        address = get_ci(record, 'Adres', 'Address', 'Country') or 'N/A'
+                        reg_date = get_ci(record, 'Thedateofregistration', 'Reg Date') or 'N/A'
+                        ip_val = get_ci(record, 'Ip', 'IP') or 'N/A'
+
+                        if email != 'N/A': rec["Email"] = email
+                        if phone != 'N/A': rec["Phone"] = phone
+                        if address != 'N/A': rec["Address"] = address
+                        if reg_date != 'N/A': rec["Reg Date"] = reg_date
+                        if ip_val != 'N/A': rec["IP"] = ip_val
+                        if rec:
+                            records_for_html.append(rec)
+                            formatted = f"--- RECORD {record_counter} (DATA-2) ---\n"
+                            if email != 'N/A': formatted += f"📧 Email: {email}\n"
+                            if phone != 'N/A': formatted += f"📱 Phone: {phone}\n"
+                            if address != 'N/A': formatted += f"🏠 Address: {address}\n"
+                            if reg_date != 'N/A': formatted += f"📅 Reg Date: {reg_date}\n"
+                            if ip_val != 'N/A': formatted += f"🌍 IP: {ip_val}\n"
+                            all_api_data.append(formatted)
+                            found_any = True
+                            record_counter += 1
                 else:
                     json_str = json.dumps(data, indent=2)
                     clean_lines = [line for line in json_str.split('\n') if not any(x in line.lower() for x in ["ronak", "powered", "support", "api_developer", "proportalx", "timestamp", "requests today", "request limit", "response_time", "relevance_score", "source", "row_id"])]
@@ -806,7 +881,7 @@ def process_api_request(message, query_type, apis):
         if not is_admin(user_id):
             log_text = f"<pre>🚨 NEW SEARCH (FAILED) 🚨\n{LINE}\n👤 NAME : {user_name}\n🆔 ID : {user_id}\n🔍 QUERY: {display_query}\n⚙️ TYPE : {query_type}\n{LINE}</pre>"
             notify_admins(log_text)
-@bot.message_handler(func=lambda message: True)
+            @bot.message_handler(func=lambda message: True)
 def invalid_input(message):
     if message.text.startswith("✅") or message.text.startswith("🔴"):
         prompt_search(message)
