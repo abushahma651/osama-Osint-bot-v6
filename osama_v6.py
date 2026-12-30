@@ -59,7 +59,7 @@ PER_USER_LAST_SEARCH = {}
 
 ALLOWED_USERS = [
     YOUR_CHAT_ID, "8707785706", "8898567917", "6700078527",
-    "5704555109", "901112667", "8659201578", "8531478548","7503430092",
+    "5704555109", "901112667", "8659201578", "8531478548", "7503430092"
 ]
 
 ADMIN_IDS = [YOUR_CHAT_ID, CO_OWNER_ID]
@@ -100,6 +100,7 @@ def update_user_credits(user_id, amount):
 
 def generate_code(length=8):
     return ''.join(random.choice(string.ascii_uppercase + string.digits) for i in range(length))
+
 def main_menu(user_id):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     markup.row(get_btn_name("MOBILE", "📱 NUM LOOKUP"), get_btn_name("TG_LOOKUP", "🧠 TG → NUMBER"))
@@ -152,6 +153,24 @@ def delete_message_later(chat_id, message_id, delay=60):
     time.sleep(delay)
     try: bot.delete_message(chat_id, message_id)
     except: pass
+
+def animate_progress(chat_id, message_id, query_type, target):
+    steps = [
+        ("[■□□□□□□□□□] 10% - Connecting to Node...", 1.5),
+        ("[■■■□□□□□□□□] 30% - Fetching Database...", 1.5),
+        ("[■■■■■■□□□□] 60% - Decrypting Records...", 1.5),
+        ("[■■■■■■■■■□] 90% - Finalizing Report...", 1.5),
+    ]
+    for step_text, delay in steps:
+        time.sleep(delay)
+        try:
+            bot.edit_message_text(
+                f"<pre>⚡ SEARCHING {query_type}:\n{LINE}\nTARGET: {target}\n<code>{step_text}</code></pre>",
+                chat_id=chat_id,
+                message_id=message_id,
+                parse_mode='HTML'
+            )
+        except: pass
 
 def notify_admins(alert_text):
     for admin_id in ADMIN_IDS:
@@ -593,7 +612,8 @@ def process_api_request(message, query_type, apis):
                     notify_admins(alert)
                 return bot.reply_to(message, "<pre>🚫 PROTECTED IDENTITY\n" + LINE + "\nThis identity is protected under Osama OSINT Protocol. Don't be over smart.</pre>", parse_mode='HTML', reply_markup=main_menu(user_id))
             msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING MOBILE:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
-            time.sleep(5)
+            threading.Thread(target=animate_progress, args=(message.chat.id, msg.message_id, "MOBILE", query), daemon=True).start()
+            time.sleep(6.5)
             data = FAKE_DATA
             report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY : {query}\nTYPE : MOBILE\n{LINE}\n"
             report += f"--- RECORD 1 ---\n"
@@ -637,6 +657,7 @@ def process_api_request(message, query_type, apis):
         formatted_query = query.replace("+91", "").replace(" ", "")
         if len(formatted_query) == 10: formatted_query = "91" + formatted_query
     msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING {query_type}:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
+    threading.Thread(target=animate_progress, args=(message.chat.id, msg.message_id, query_type, query), daemon=True).start()
     display_query = query
     if query_type == "TG_LOOKUP":
         if query.startswith("@"): display_query = f"{query} (Username)"
@@ -806,7 +827,7 @@ def process_api_request(message, query_type, apis):
                             if ("mobile" in kl or "phone" in kl) and v and str(v) != str(primary_phone) and str(v).upper() not in ['N/A', 'NA', 'NONE', '']:
                                 if str(v) not in alt_mobiles:
                                     alt_mobiles.append(str(v))
-                        rec["Full Name"] = full_name
+            rec["Full Name"] = full_name
                         rec["Father's Name"] = father_name
                         rec["Phone"] = primary_phone
                         if alt_mobiles:
