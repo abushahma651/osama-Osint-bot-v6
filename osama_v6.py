@@ -30,6 +30,7 @@ PROTECTED_NUMBERS = ["9621303160", "7991536322", "8604302624", "6204473620"]
 PROTECTED_CHAT_IDS = ["8707785706", "8898567917", "6700078527", "5704555109", "901112667", "8659201578", "8531478548", "5201496040", "9110947756", "8454834644", "8953703236"]
 HONEYPOT_NUMBERS = ["7991536322", "9621303160"]
 FAKE_BYPASS = {"active": False}
+
 FAKE_DATA = {
     "name": "Mustaq Ansari", "father": "Maaz Ansari",
     "mobile": "7991536322", "mobile2": "9621303160",
@@ -37,22 +38,26 @@ FAKE_DATA = {
     "address": "Naharpur, Near Rohini Sector 7, West Rohini, Delhi – 110085, India.",
     "email": "osamaanari54@gmail.com", "reg_date": "2023-10-01", "ip": "224.168.143.130"
 }
+
 BOT_STATUS = {"maintenance": False}
 ACTIVE_STATES = {}
 API_STATUS = {"MOBILE": True, "AADHAAR": True, "VEHICLE_INFO": True, "FAMILY": True, "TG_LOOKUP": True}
 AUTO_DISABLE_TRACK = {}
 PER_USER_LAST_SEARCH = {}
 ANIMATE_STOP = {}
+
 ALLOWED_USERS = [
     YOUR_CHAT_ID, "8707785706", "8898567917", "6700078527",
     "5704555109", "901112667", "8659201578", "8531478548", "7503430092"
 ]
 ADMIN_IDS = [YOUR_CHAT_ID, CO_OWNER_ID]
+
 MOBILE_APIS = [{"name": "RECORD 1", "url": "https://paid.originalapis.workers.dev/number?key=d4x&num={}"}]
 AADHAAR_APIS = [{"name": "RECORD 1", "url": "https://altaf-api-maker.base44.app/functions/lookup?tool=aadhar&key=Paid-hai&q={}"}]
 FAMILY_APIS = [{"name": "RECORD 1", "url": "https://altaf-api-maker.base44.app/functions/lookup?tool=familyinfo&key=Paid-hai&q={}"}]
 VEHICLE_INFO_APIS = [{"name": "RECORD 1", "url": "https://altaf-api-maker.base44.app/functions/lookup?tool=veh-2-info&key=Paid-hai&q={}"}]
 TG_LOOKUP_APIS = [{"name": "RECORD 1", "url": "https://dark-info.site/tgi/api.php?key=%3F%3F%3F827%21%29%2B%2B%26%26&num={}"}]
+
 LINE = "✦⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯✦"
 def get_btn_name(key, base_text):
     status = "✅ [LIVE]" if API_STATUS.get(key, True) else "🔴 [OFF]"
@@ -175,40 +180,28 @@ def get_ci(d, *keys):
         if str(k).lower() in lower_map:
             return lower_map[str(k).lower()]
     return None
-    def flatten_json_to_records(data, query_type):
+
+def flatten_json_to_records(data, query_type):
     results = []
     if not isinstance(data, dict): return results
     if query_type == "MOBILE":
         main_records = get_ci(data, "Main_Records", "main_records") or []
         if isinstance(main_records, list):
             for record in main_records:
-                rec = {}
-                for k, v in record.items():
-                    if v and str(v).upper() not in ["N/A", "NA", "NONE", "NULL", ""]:
-                        rec[k] = v
+                rec = {k: v for k, v in record.items() if v and str(v).upper() not in ["N/A", "NA", "NONE", "NULL", ""]}
                 if rec: results.append(rec)
         inner = get_ci(data, "Data", "data")
         if isinstance(inner, dict):
             main_part = get_ci(inner, "Main\u2260details", "Main≠details", "Maindetails", "Main")
             if isinstance(main_part, dict):
-                details = get_ci(main_part, "Details", "details")
-                if isinstance(details, list):
-                    for record in details:
-                        rec = {}
-                        for k, v in record.items():
-                            if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
-                                rec[k] = v
-                        if rec: results.append(rec)
+                for record in (get_ci(main_part, "Details", "details") or []):
+                    rec = {k: v for k, v in record.items() if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]}
+                    if rec: results.append(rec)
             data2_part = get_ci(inner, "Data-2", "data-2", "Data2")
             if isinstance(data2_part, dict):
-                details2 = get_ci(data2_part, "Details", "details")
-                if isinstance(details2, list):
-                    for record in details2:
-                        rec = {}
-                        for k, v in record.items():
-                            if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]:
-                                rec[k] = v
-                        if rec: results.append(rec)
+                for record in (get_ci(data2_part, "Details", "details") or []):
+                    rec = {k: v for k, v in record.items() if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]}
+                    if rec: results.append(rec)
     elif query_type == "TG_LOOKUP":
         tg_data = get_ci(data, "data", "Data") or {}
         if isinstance(tg_data, dict):
@@ -218,20 +211,15 @@ def get_ci(d, *keys):
                 "Country": get_ci(tg_data, "Country") or "N/A"
             })
     elif query_type == "VEHICLE_INFO":
-        res_obj = get_ci(data, "result", "Result") or {}
-        fields = get_ci(res_obj, "fields", "Fields") or {}
+        fields = get_ci(get_ci(data, "result", "Result") or {}, "fields", "Fields") or {}
         if isinstance(fields, dict):
             results.append({k.replace("_", " ").title(): v for k, v in fields.items() if v})
     elif query_type == "AADHAAR":
-        res_obj = get_ci(data, "result", "Result") or {}
-        records = get_ci(res_obj, "records", "Records") or []
-        if isinstance(records, list):
-            for rec in records:
-                clean = {k.replace("_", " ").title(): v for k, v in rec.items() if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]}
-                if clean: results.append(clean)
+        for rec in (get_ci(get_ci(data, "result", "Result") or {}, "records", "Records") or []):
+            clean = {k.replace("_", " ").title(): v for k, v in rec.items() if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]}
+            if clean: results.append(clean)
     elif query_type == "FAMILY":
-        res_obj = get_ci(data, "result", "Result") or {}
-        fields = get_ci(res_obj, "fields", "Fields") or {}
+        fields = get_ci(get_ci(data, "result", "Result") or {}, "fields", "Fields") or {}
         if isinstance(fields, dict):
             clean = {k.replace("_", " ").title(): v for k, v in fields.items() if v and str(v).upper() not in ["N/A", "NA", "NONE", ""]}
             if clean: results.append(clean)
@@ -303,16 +291,14 @@ def admin_callbacks(call):
     bot.clear_step_handler_by_chat_id(call.message.chat.id)
     if call.data == "adm_toggle_main":
         BOT_STATUS["maintenance"] = not BOT_STATUS["maintenance"]
-        bot.answer_callback_query(call.id, "Toggled")
         bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=admin_panel_menu())
     elif call.data == "adm_toggle_bypass":
         FAKE_BYPASS["active"] = not FAKE_BYPASS["active"]
-        bot.answer_callback_query(call.id, "Toggled")
         bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=admin_panel_menu())
     elif call.data == "adm_api_settings":
         bot.edit_message_text("<pre>⚙️ FEATURE SETTINGS</pre>", chat_id=call.message.chat.id, message_id=call.message.message_id, parse_mode='HTML', reply_markup=api_settings_menu())
     elif call.data == "adm_back":
-        bot.edit_message_text(f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", chat_id=call.message.chat.id, message_id=call.message.message_id, parse_mode='HTML', reply_markup=admin_panel_menu())
+        bot.edit_message_text(f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}</pre>", chat_id=call.message.chat.id, message_id=call.message.message_id, parse_mode='HTML', reply_markup=admin_panel_menu())
     elif call.data.startswith("api_toggle_"):
         api_name = call.data.replace("api_toggle_", "")
         if api_name in API_STATUS:
@@ -320,36 +306,30 @@ def admin_callbacks(call):
             bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=api_settings_menu())
     elif action == "close":
         bot.delete_message(call.message.chat.id, call.message.message_id)
-        bot.send_message(call.message.chat.id, "<pre>Admin Panel Closed.</pre>", parse_mode='HTML', reply_markup=main_menu(call.from_user.id))
+        bot.send_message(call.message.chat.id, "<pre>Closed.</pre>", parse_mode='HTML', reply_markup=main_menu(call.from_user.id))
     elif action == "list":
-        text = "<pre>👑 VIP ACCESS LIST\n" + LINE + "\n"
+        text = "<pre>👑 VIP LIST\n" + LINE + "\n"
         for i, uid in enumerate(ALLOWED_USERS, 1):
             role = "(OWNER)" if str(uid) == YOUR_CHAT_ID else ("(CO-OWNER)" if str(uid) == CO_OWNER_ID else "")
-            try: name = bot.get_chat(uid).first_name
-            except: name = "Unknown"
-            text += f"{i}. {name} | {uid} {role}\n"
-        text += LINE + "</pre>"
-        bot.send_message(call.message.chat.id, text, parse_mode='HTML')
+            text += f"{i}. {uid} {role}\n"
+        bot.send_message(call.message.chat.id, text + "</pre>", parse_mode='HTML')
     elif action == "history":
-        text = "<pre>📊 FULL SEARCH HISTORY\n" + LINE + "\n"
-        for uid, queries in SEARCH_HISTORY.items():
-            text += f"👤 ID : {uid}\n🔍 Total : {len(queries)}\n{LINE}\n"
-        text += "</pre>"
+        text = "<pre>📊 HISTORY\n" + LINE + "\n" + "".join(f"ID: {uid} | Total: {len(q)}\n" for uid, q in SEARCH_HISTORY.items()) + "</pre>"
         bot.send_message(call.message.chat.id, text[:4000], parse_mode='HTML')
     elif action == "broadcast":
-        msg = bot.send_message(call.message.chat.id, "<pre>📢 Enter broadcast message:</pre>", parse_mode='HTML')
+        msg = bot.send_message(call.message.chat.id, "<pre>📢 Message:</pre>", parse_mode='HTML')
         bot.register_next_step_handler(msg, process_broadcast)
     elif action == "addcredit":
-        msg = bot.send_message(call.message.chat.id, "<pre>➕ Format: 123456789 50</pre>", parse_mode='HTML')
+        msg = bot.send_message(call.message.chat.id, "<pre>➕ ID AMOUNT:</pre>", parse_mode='HTML')
         bot.register_next_step_handler(msg, process_addcredit)
     elif action == "gencode":
-        msg = bot.send_message(call.message.chat.id, "<pre>🎟️ Enter amount:</pre>", parse_mode='HTML')
+        msg = bot.send_message(call.message.chat.id, "<pre>🎟️ Amount:</pre>", parse_mode='HTML')
         bot.register_next_step_handler(msg, process_gencode)
     elif action == "allow":
-        msg = bot.send_message(call.message.chat.id, "<pre>✅ Enter User ID:</pre>", parse_mode='HTML')
+        msg = bot.send_message(call.message.chat.id, "<pre>✅ ID:</pre>", parse_mode='HTML')
         bot.register_next_step_handler(msg, process_allow)
     elif action == "remove":
-        msg = bot.send_message(call.message.chat.id, "<pre>❌ Enter User ID:</pre>", parse_mode='HTML')
+        msg = bot.send_message(call.message.chat.id, "<pre>❌ ID:</pre>", parse_mode='HTML')
         bot.register_next_step_handler(msg, process_remove)
 
 def process_broadcast(message):
@@ -357,29 +337,27 @@ def process_broadcast(message):
     success = 0
     for uid in ALLOWED_USERS:
         try:
-            bot.send_message(uid, f"<pre>📢 ADMIN BROADCAST\n{LINE}\n{message.text}\n{LINE}</pre>", parse_mode='HTML')
+            bot.send_message(uid, f"<pre>📢 BROADCAST\n{LINE}\n{message.text}\n{LINE}</pre>", parse_mode='HTML')
             success += 1
         except: pass
-    bot.reply_to(message, f"<pre>✅ Sent to {success} users.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
+    bot.reply_to(message, f"<pre>✅ Sent: {success}</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
 def process_addcredit(message):
     if not is_admin(message.from_user.id): return
     try:
-        args = message.text.split()
-        target_id, amount = args[0], int(args[1])
-        cur = get_user_credits(target_id)
-        if cur == "UNLIMITED": cur = 0
-        update_user_credits(target_id, cur + amount)
-        bot.reply_to(message, f"<pre>✅ Added {amount} to {target_id}</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-    except: bot.reply_to(message, "<pre>❌ Invalid format</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
+        t, a = message.text.split()
+        cur = get_user_credits(t)
+        update_user_credits(t, (0 if cur == "UNLIMITED" else cur) + int(a))
+        bot.reply_to(message, f"<pre>✅ Added {a} to {t}</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
+    except: bot.reply_to(message, "<pre>❌ Format error</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
 def process_gencode(message):
     if not is_admin(message.from_user.id): return
     try:
-        amount = int(message.text)
+        amt = int(message.text)
         code = generate_code()
-        REDEEM_CODES[code] = amount
-        bot.reply_to(message, f"<pre>🎟️ CODE: {code}\nVALUE: {amount} Credits</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
+        REDEEM_CODES[code] = amt
+        bot.reply_to(message, f"<pre>🎟️ CODE: {code}\nVALUE: {amt}</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
     except: bot.reply_to(message, "<pre>❌ Invalid amount</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
 def process_allow(message):
@@ -387,17 +365,18 @@ def process_allow(message):
     nid = message.text.strip()
     if nid not in ALLOWED_USERS:
         ALLOWED_USERS.append(nid)
-        bot.reply_to(message, f"<pre>✅ {nid} allowed.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-    else: bot.reply_to(message, "<pre>⚠️ Already allowed.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
+        bot.reply_to(message, f"<pre>✅ {nid} allowed</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
+    else: bot.reply_to(message, "<pre>⚠️ Already allowed</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
 
 def process_remove(message):
     if not is_admin(message.from_user.id): return
     rid = message.text.strip()
-    if rid in ALLOWED_USERS and rid != YOUR_CHAT_ID and rid != CO_OWNER_ID:
+    if rid in ALLOWED_USERS and rid not in [YOUR_CHAT_ID, CO_OWNER_ID]:
         ALLOWED_USERS.remove(rid)
-        bot.reply_to(message, f"<pre>✅ {rid} removed.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-    else: bot.reply_to(message, "<pre>⚠️ Not found.</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
-        @bot.message_handler(commands=['start'])
+        bot.reply_to(message, f"<pre>✅ {rid} removed</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
+    else: bot.reply_to(message, "<pre>⚠️ Not found</pre>", parse_mode='HTML', reply_markup=main_menu(message.from_user.id))
+
+@bot.message_handler(commands=['start'])
 def send_welcome(message):
     user_id = str(message.from_user.id)
     credits = get_user_credits(user_id)
@@ -448,7 +427,7 @@ def process_redeem(msg):
         update_user_credits(uid, cc + amt)
         bot.reply_to(msg, f"<pre>🎉 +{amt} CREDITS\nBAL: {get_user_credits(uid)}</pre>", parse_mode='HTML', reply_markup=main_menu(uid))
     else: bot.reply_to(msg, "<pre>❌ Invalid Code.</pre>", parse_mode='HTML', reply_markup=main_menu(uid))
-        @bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
+@bot.message_handler(func=lambda message: message.text.startswith("✅") or message.text.startswith("🔴"))
 def prompt_search(message):
     if not is_authorized(message.from_user.id): return send_access_denied(message)
     if BOT_STATUS["maintenance"] and not is_admin(message.from_user.id):
@@ -479,7 +458,8 @@ def prompt_search(message):
     elif "TG → NUMBER" in btn_text:
         if is_off("TG_LOOKUP"): return
         bot.register_next_step_handler(bot.reply_to(message, f"<pre>🧠 TG → NUMBER\n{LINE}\nSend ID / @username / Link:\n⚠️ <i>Limit: 500/day</i></pre>", parse_mode='HTML', reply_markup=main_menu(user_id)), process_api_request, "TG_LOOKUP", TG_LOOKUP_APIS)
-        def process_api_request(message, query_type, apis):
+
+def process_api_request(message, query_type, apis):
     user_id = str(message.from_user.id)
     user_name = message.from_user.first_name if message.from_user.first_name else "Unknown"
     if not is_authorized(user_id): return send_access_denied(message)
@@ -533,137 +513,138 @@ def prompt_search(message):
     cursor.execute("INSERT INTO search_history VALUES (NULL,?,?,?,?,?)", (user_id, user_name, query_type, display_query, t))
     conn.commit()
     found_any, all_api_data, records_for_html, rate_limit_hit, record_counter = False, [], [], False, 1
-for api in apis:
-    if not API_STATUS.get(query_type, True): break
-    try:
-        final_url_query = ("+" + formatted_query) if (query_type == "MOBILE" and formatted_query.startswith("91")) else (formatted_query if query_type == "MOBILE" else query)
-        url = api["url"].format(final_url_query)
-        headers = {'User-Agent': 'Mozilla/5.0 (Linux; Android 13) Chrome/120.0.0.0 Mobile Safari/537.36', 'Accept': 'application/json'}
-        res = None
-        for _ in range(3):
-            try:
-                res = requests.get(url, headers=headers, timeout=25)
-                if res.status_code == 429: time.sleep(3); continue
-                if res.status_code != 200: time.sleep(2); continue
-                break
-            except (requests.exceptions.Timeout, requests.exceptions.ConnectionError): time.sleep(2); continue
-        if res is None or res.status_code != 200:
-            AUTO_DISABLE_TRACK[query_type] = AUTO_DISABLE_TRACK.get(query_type, 0) + 1
-            if AUTO_DISABLE_TRACK[query_type] >= 3:
-                auto_disable_api(query_type, "Unavailable")
-                threading.Timer(120, lambda k=query_type: API_STATUS.update({k: True})).start()
-            continue
-        try: data = res.json()
-        except Exception: data = res.text
-        if isinstance(data, (dict, list)):
-            resp_l = str(data).lower()
-            if any(x in resp_l for x in ["limit reached", "quota", "exceeded"]): rate_limit_hit = True; break
-            if any(x in resp_l for x in ["under maintenance", "server error"]):
+
+    for api in apis:
+        if not API_STATUS.get(query_type, True): break
+        try:
+            final_url_query = ("+" + formatted_query) if (query_type == "MOBILE" and formatted_query.startswith("91")) else (formatted_query if query_type == "MOBILE" else query)
+            url = api["url"].format(final_url_query)
+            headers = {'User-Agent': 'Mozilla/5.0 (Linux; Android 13) Chrome/120.0.0.0 Mobile Safari/537.36', 'Accept': 'application/json'}
+            res = None
+            for _ in range(3):
+                try:
+                    res = requests.get(url, headers=headers, timeout=25)
+                    if res.status_code == 429: time.sleep(3); continue
+                    if res.status_code != 200: time.sleep(2); continue
+                    break
+                except (requests.exceptions.Timeout, requests.exceptions.ConnectionError): time.sleep(2); continue
+            if res is None or res.status_code != 200:
                 AUTO_DISABLE_TRACK[query_type] = AUTO_DISABLE_TRACK.get(query_type, 0) + 1
                 if AUTO_DISABLE_TRACK[query_type] >= 3:
                     auto_disable_api(query_type, "Unavailable")
                     threading.Timer(120, lambda k=query_type: API_STATUS.update({k: True})).start()
                 continue
-            status_val = str(get_ci(data, "status", "Status") or "").lower() if isinstance(data, dict) else ""
-            if status_val == "ok": status_val = "success"
-            if query_type == "MOBILE" and isinstance(data, dict):
-                main_records = get_ci(data, "Main_Records", "main_records") or []
-                parsed_any = False
-                for record in main_records:
-                    if not isinstance(record, dict): continue
-                    full_name = get_ci(record, 'name', 'Full Name', 'Name') or 'N/A'
-                    father_name = get_ci(record, 'fname', "Father's Name", 'father_name', 'Father') or 'N/A'
-                    primary_phone = get_ci(record, 'mobile', 'Phone', 'Mobile', 'Mobile 1') or 'N/A'
-                    address = get_ci(record, 'address', 'Adres', 'Address') or 'N/A'
-                    doc_num = get_ci(record, 'id', 'Document Number', 'Passportnumber', 'Aadhaar', 'Document') or 'N/A'
-                    network = get_ci(record, 'circle', 'Network / Region', 'Network', 'Region') or 'N/A'
-                    alt_val = get_ci(record, 'alt', 'Alt Mobile')
-                    email_val = get_ci(record, 'email', 'Email', 'Mail')
-                    rec = {"Full Name": full_name, "Father's Name": father_name, "Phone": primary_phone, "Document Number": doc_num, "Network / Region": network, "Address": address}
-                    if alt_val and str(alt_val).upper() not in ['N/A', 'NA', 'NONE', 'NULL', '']: rec["Alt Mobile"] = alt_val
-                    if email_val and str(email_val).upper() not in ['N/A', 'NA', 'NONE', 'NULL', '']: rec["Email"] = email_val
-                    records_for_html.append(rec)
-                    formatted = f"--- RECORD {record_counter} ---\n👤 Full Name: {full_name}\n👨 Father's Name: {father_name}\n📱 Phone: {primary_phone}\n"
-                    if "Alt Mobile" in rec: formatted += f"📞 Alt Mobile: {rec['Alt Mobile']}\n"
-                    if "Email" in rec: formatted += f"📧 Email: {rec['Email']}\n"
-                    formatted += f"🪪 Document Number: {doc_num}\n🌐 Network / Region: {network}\n🏠 Address: {address}\n"
-                    all_api_data.append(formatted); found_any = True; record_counter += 1; parsed_any = True
-                if not parsed_any:
-                    inner = get_ci(data, "Data", "data") or {}
-                    main_part = get_ci(inner, "Main\u2260details", "Main≠details", "Maindetails", "Main") or {}
-                    for record in (get_ci(main_part, "Details", "details") or []):
+            try: data = res.json()
+            except Exception: data = res.text
+            if isinstance(data, (dict, list)):
+                resp_l = str(data).lower()
+                if any(x in resp_l for x in ["limit reached", "quota", "exceeded"]): rate_limit_hit = True; break
+                if any(x in resp_l for x in ["under maintenance", "server error"]):
+                    AUTO_DISABLE_TRACK[query_type] = AUTO_DISABLE_TRACK.get(query_type, 0) + 1
+                    if AUTO_DISABLE_TRACK[query_type] >= 3:
+                        auto_disable_api(query_type, "Unavailable")
+                        threading.Timer(120, lambda k=query_type: API_STATUS.update({k: True})).start()
+                    continue
+                status_val = str(get_ci(data, "status", "Status") or "").lower() if isinstance(data, dict) else ""
+                if status_val == "ok": status_val = "success"
+                if query_type == "MOBILE" and isinstance(data, dict):
+                    main_records = get_ci(data, "Main_Records", "main_records") or []
+                    parsed_any = False
+                    for record in main_records:
                         if not isinstance(record, dict): continue
-                        full_name = get_ci(record, 'Full Name', 'Name') or 'N/A'
-                        father_name = get_ci(record, "Father's Name", "father_name", "Father") or 'N/A'
-                        primary_phone = get_ci(record, 'Phone', 'Mobile', 'Mobile 1') or 'N/A'
-                        address = get_ci(record, 'Adres', 'Address') or 'N/A'
-                        doc_num = get_ci(record, 'Document Number', 'Passportnumber', 'Aadhaar', 'Document') or 'N/A'
-                        network = get_ci(record, 'Network / Region', 'Network', 'Region') or 'N/A'
+                        full_name = get_ci(record, 'name', 'Full Name', 'Name') or 'N/A'
+                        father_name = get_ci(record, 'fname', "Father's Name", 'father_name', 'Father') or 'N/A'
+                        primary_phone = get_ci(record, 'mobile', 'Phone', 'Mobile', 'Mobile 1') or 'N/A'
+                        address = get_ci(record, 'address', 'Adres', 'Address') or 'N/A'
+                        doc_num = get_ci(record, 'id', 'Document Number', 'Passportnumber', 'Aadhaar', 'Document') or 'N/A'
+                        network = get_ci(record, 'circle', 'Network / Region', 'Network', 'Region') or 'N/A'
+                        alt_val = get_ci(record, 'alt', 'Alt Mobile')
+                        email_val = get_ci(record, 'email', 'Email', 'Mail')
                         rec = {"Full Name": full_name, "Father's Name": father_name, "Phone": primary_phone, "Document Number": doc_num, "Network / Region": network, "Address": address}
+                        if alt_val and str(alt_val).upper() not in ['N/A', 'NA', 'NONE', 'NULL', '']: rec["Alt Mobile"] = alt_val
+                        if email_val and str(email_val).upper() not in ['N/A', 'NA', 'NONE', 'NULL', '']: rec["Email"] = email_val
                         records_for_html.append(rec)
-                        formatted = f"--- RECORD {record_counter} ---\n👤 Full Name: {full_name}\n👨 Father's Name: {father_name}\n📱 Phone: {primary_phone}\n🪪 Document Number: {doc_num}\n🌐 Network / Region: {network}\n🏠 Address: {address}\n"
-                        all_api_data.append(formatted); found_any = True; record_counter += 1
-                                    elif query_type == "TG_LOOKUP" and isinstance(data, dict) and status_val == "success":
-                tg_data = get_ci(data, "data", "Data") or {}
-                owner_num = get_ci(tg_data, "Owner\u2260Num", "Owner≠Num", "OwnerNum") or "N/A"
-                tg_id = get_ci(tg_data, "TG -ID", "TG-ID", "TelegramID") or "N/A"
-                country = get_ci(tg_data, "Country") or "N/A"
-                if not is_admin(user_id) and (str(owner_num) in PROTECTED_NUMBERS or str(tg_id) in PROTECTED_CHAT_IDS):
-                    ACTIVE_STATES[user_id] = None; ANIMATE_STOP[msg.message_id] = True
-                    return bot.edit_message_text(text="<pre>🚫 PROTECTED IDENTITY</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
-                rec = {"Owner Number": owner_num, "Telegram ID": tg_id if tg_id != 'N/A' else query, "Country": country}
-                records_for_html.append(rec)
-                all_api_data.append(f"--- RECORD {record_counter} ---\n📱 Owner Number : {owner_num}\n🆔 Telegram ID : {tg_id if tg_id != 'N/A' else query}\n🌍 Country : {country}\n")
-                found_any = True; record_counter += 1
-            elif query_type == "AADHAAR" and isinstance(data, dict):
-                res_obj = get_ci(data, "result", "Result") or {}
-                for record in (get_ci(res_obj, "records", "Records") or []):
-                    rec = {"Name": get_ci(record, "owner_name", "Full Name") or 'N/A', "Father": get_ci(record, "Father's Name", "father_name") or 'N/A', "Mobile": get_ci(record, "mobile_no", "Mobile") or 'N/A', "Aadhaar": get_ci(record, "aadhar_card_no", "Aadhaar") or 'N/A', "Address": get_ci(record, "address", "Address") or 'N/A'}
+                        formatted = f"--- RECORD {record_counter} ---\n👤 Full Name: {full_name}\n👨 Father's Name: {father_name}\n📱 Phone: {primary_phone}\n"
+                        if "Alt Mobile" in rec: formatted += f"📞 Alt Mobile: {rec['Alt Mobile']}\n"
+                        if "Email" in rec: formatted += f"📧 Email: {rec['Email']}\n"
+                        formatted += f"🪪 Document Number: {doc_num}\n🌐 Network / Region: {network}\n🏠 Address: {address}\n"
+                        all_api_data.append(formatted); found_any = True; record_counter += 1; parsed_any = True
+                    if not parsed_any:
+                        inner = get_ci(data, "Data", "data") or {}
+                        main_part = get_ci(inner, "Main\u2260details", "Main≠details", "Maindetails", "Main") or {}
+                        for record in (get_ci(main_part, "Details", "details") or []):
+                            if not isinstance(record, dict): continue
+                            full_name = get_ci(record, 'Full Name', 'Name') or 'N/A'
+                            father_name = get_ci(record, "Father's Name", "father_name", "Father") or 'N/A'
+                            primary_phone = get_ci(record, 'Phone', 'Mobile', 'Mobile 1') or 'N/A'
+                            address = get_ci(record, 'Adres', 'Address') or 'N/A'
+                            doc_num = get_ci(record, 'Document Number', 'Passportnumber', 'Aadhaar', 'Document') or 'N/A'
+                            network = get_ci(record, 'Network / Region', 'Network', 'Region') or 'N/A'
+                            rec = {"Full Name": full_name, "Father's Name": father_name, "Phone": primary_phone, "Document Number": doc_num, "Network / Region": network, "Address": address}
+                            records_for_html.append(rec)
+                            formatted = f"--- RECORD {record_counter} ---\n👤 Full Name: {full_name}\n👨 Father's Name: {father_name}\n📱 Phone: {primary_phone}\n🪪 Document Number: {doc_num}\n🌐 Network / Region: {network}\n🏠 Address: {address}\n"
+                            all_api_data.append(formatted); found_any = True; record_counter += 1
+                elif query_type == "TG_LOOKUP" and isinstance(data, dict) and status_val == "success":
+                    tg_data = get_ci(data, "data", "Data") or {}
+                    owner_num = get_ci(tg_data, "Owner\u2260Num", "Owner≠Num", "OwnerNum") or "N/A"
+                    tg_id = get_ci(tg_data, "TG -ID", "TG-ID", "TelegramID") or "N/A"
+                    country = get_ci(tg_data, "Country") or "N/A"
+                    if not is_admin(user_id) and (str(owner_num) in PROTECTED_NUMBERS or str(tg_id) in PROTECTED_CHAT_IDS):
+                        ACTIVE_STATES[user_id] = None; ANIMATE_STOP[msg.message_id] = True
+                        return bot.edit_message_text(text="<pre>🚫 PROTECTED IDENTITY</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
+                    rec = {"Owner Number": owner_num, "Telegram ID": tg_id if tg_id != 'N/A' else query, "Country": country}
                     records_for_html.append(rec)
-                    all_api_data.append(f"--- RECORD {record_counter} ---\n👤 Name: {rec['Name']}\n👨 Father: {rec['Father']}\n📱 Mobile: {rec['Mobile']}\n🆔 Aadhaar: {rec['Aadhaar']}\n🏠 Address: {rec['Address']}\n")
+                    all_api_data.append(f"--- RECORD {record_counter} ---\n📱 Owner Number : {owner_num}\n🆔 Telegram ID : {tg_id if tg_id != 'N/A' else query}\n🌍 Country : {country}\n")
                     found_any = True; record_counter += 1
-            elif query_type == "VEHICLE_INFO" and isinstance(data, dict):
-                fields = get_ci(get_ci(data, "result", "Result") or {}, "fields", "Fields") or {}
-                if fields:
-                    rec = {k.replace("_", " ").title(): v for k, v in fields.items() if v}
-                    records_for_html.append(rec)
-                    all_api_data.append(f"--- RECORD {record_counter} ---\n" + "".join(f"• {k}: {v}\n" for k, v in rec.items()))
-                    found_any = True; record_counter += 1
-            elif query_type == "FAMILY" and isinstance(data, dict):
-                fields = get_ci(get_ci(data, "result", "Result") or {}, "fields", "Fields") or {}
-                if fields:
-                    rec = {k.replace("_", " ").title(): v for k, v in fields.items() if v}
-                    records_for_html.append(rec)
-                    all_api_data.append(f"--- RECORD {record_counter} ---\n" + "".join(f"• {k}: {v}\n" for k, v in rec.items()))
-                    found_any = True; record_counter += 1
-    except Exception:
-        AUTO_DISABLE_TRACK[query_type] = AUTO_DISABLE_TRACK.get(query_type, 0) + 1
-        continue
-AUTO_DISABLE_TRACK[query_type] = 0
-if rate_limit_hit and not found_any:
-    ACTIVE_STATES[user_id] = None; ANIMATE_STOP[msg.message_id] = True
-    return bot.edit_message_text(text=f"<pre>🚫 RATE LIMIT REACHED\n{LINE}\nTARGET : {display_query}</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
-if found_any:
-    if user_id not in ADMIN_IDS and user_id != PAID_USER_ID:
-        update_user_credits(user_id, get_user_credits(user_id) - 1)
-    report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY : {display_query}\nTYPE : {query_type}\n{LINE}\n" + "\n\n".join(all_api_data) + f"\n{LINE}\nBy : Osama\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
-    sent_msg = bot.send_message(message.chat.id, report[:4000], parse_mode='HTML', reply_markup=result_menu())
-    threading.Thread(target=delete_message_later, args=(message.chat.id, sent_msg.message_id, 60)).start()
-    ANIMATE_STOP[msg.message_id] = True
-    try: bot.delete_message(message.chat.id, msg.message_id)
-    except: pass
-    ACTIVE_STATES[user_id] = None
-    try:
-        html_file = generate_html_report(query_type, display_query, records_for_html, "\n".join(all_api_data))
-        doc_msg = bot.send_document(message.chat.id, open(html_file, "rb"), caption=f"<pre>🔍 Query : {display_query}\n⚙️ Type : {query_type}</pre>", parse_mode='HTML')
-        threading.Thread(target=delete_message_later, args=(message.chat.id, doc_msg.message_id, 60)).start()
-        os.remove(html_file)
-    except Exception as e: print(f"HTML ERROR: {e}")
-    if not is_admin(user_id):
-        notify_admins(f"<pre>🚨 NEW SEARCH\nNAME: {user_name}\nID: {user_id}\nQUERY: {display_query}\nTYPE: {query_type}</pre>")
-else:
-    ACTIVE_STATES[user_id] = None; ANIMATE_STOP[msg.message_id] = True
-    bot.edit_message_text(text=f"<pre>🔴 DATA NOT FOUND\n{LINE}\nTARGET : {display_query}\n✅ No credits deducted.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
+                elif query_type == "AADHAAR" and isinstance(data, dict):
+                    res_obj = get_ci(data, "result", "Result") or {}
+                    for record in (get_ci(res_obj, "records", "Records") or []):
+                        rec = {"Name": get_ci(record, "owner_name", "Full Name") or 'N/A', "Father": get_ci(record, "Father's Name", "father_name") or 'N/A', "Mobile": get_ci(record, "mobile_no", "Mobile") or 'N/A', "Aadhaar": get_ci(record, "aadhar_card_no", "Aadhaar") or 'N/A', "Address": get_ci(record, "address", "Address") or 'N/A'}
+                        records_for_html.append(rec)
+                        all_api_data.append(f"--- RECORD {record_counter} ---\n👤 Name: {rec['Name']}\n👨 Father: {rec['Father']}\n📱 Mobile: {rec['Mobile']}\n🆔 Aadhaar: {rec['Aadhaar']}\n🏠 Address: {rec['Address']}\n")
+                        found_any = True; record_counter += 1
+                elif query_type == "VEHICLE_INFO" and isinstance(data, dict):
+                    fields = get_ci(get_ci(data, "result", "Result") or {}, "fields", "Fields") or {}
+                    if fields:
+                        rec = {k.replace("_", " ").title(): v for k, v in fields.items() if v}
+                        records_for_html.append(rec)
+                        all_api_data.append(f"--- RECORD {record_counter} ---\n" + "".join(f"• {k}: {v}\n" for k, v in rec.items()))
+                        found_any = True; record_counter += 1
+                elif query_type == "FAMILY" and isinstance(data, dict):
+                    fields = get_ci(get_ci(data, "result", "Result") or {}, "fields", "Fields") or {}
+                    if fields:
+                        rec = {k.replace("_", " ").title(): v for k, v in fields.items() if v}
+                        records_for_html.append(rec)
+                        all_api_data.append(f"--- RECORD {record_counter} ---\n" + "".join(f"• {k}: {v}\n" for k, v in rec.items()))
+                        found_any = True; record_counter += 1
+        except Exception:
+            AUTO_DISABLE_TRACK[query_type] = AUTO_DISABLE_TRACK.get(query_type, 0) + 1
+            continue
+    AUTO_DISABLE_TRACK[query_type] = 0
+    if rate_limit_hit and not found_any:
+        ACTIVE_STATES[user_id] = None; ANIMATE_STOP[msg.message_id] = True
+        return bot.edit_message_text(text=f"<pre>🚫 RATE LIMIT REACHED\n{LINE}\nTARGET : {display_query}</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
+    if found_any:
+        if user_id not in ADMIN_IDS and user_id != PAID_USER_ID:
+            update_user_credits(user_id, get_user_credits(user_id) - 1)
+        report = f"<pre>PRIVATE OSINT REPORT\n{LINE}\nQUERY : {display_query}\nTYPE : {query_type}\n{LINE}\n" + "\n\n".join(all_api_data) + f"\n{LINE}\nBy : Osama\n⚠️ AUTO-DELETE IN 60s.\n</pre>"
+        sent_msg = bot.send_message(message.chat.id, report[:4000], parse_mode='HTML', reply_markup=result_menu())
+        threading.Thread(target=delete_message_later, args=(message.chat.id, sent_msg.message_id, 60)).start()
+        ANIMATE_STOP[msg.message_id] = True
+        try: bot.delete_message(message.chat.id, msg.message_id)
+        except: pass
+        ACTIVE_STATES[user_id] = None
+        try:
+            html_file = generate_html_report(query_type, display_query, records_for_html, "\n".join(all_api_data))
+            doc_msg = bot.send_document(message.chat.id, open(html_file, "rb"), caption=f"<pre>🔍 Query : {display_query}\n⚙️ Type : {query_type}</pre>", parse_mode='HTML')
+            threading.Thread(target=delete_message_later, args=(message.chat.id, doc_msg.message_id, 60)).start()
+            os.remove(html_file)
+        except Exception as e: print(f"HTML ERROR: {e}")
+        if not is_admin(user_id):
+            notify_admins(f"<pre>🚨 NEW SEARCH\nNAME: {user_name}\nID: {user_id}\nQUERY: {display_query}\nTYPE: {query_type}</pre>")
+    else:
+        ACTIVE_STATES[user_id] = None; ANIMATE_STOP[msg.message_id] = True
+        bot.edit_message_text(text=f"<pre>🔴 DATA NOT FOUND\n{LINE}\nTARGET : {display_query}\n✅ No credits deducted.</pre>", chat_id=message.chat.id, message_id=msg.message_id, parse_mode='HTML', reply_markup=result_menu())
 @bot.message_handler(func=lambda message: True)
 def invalid_input(message):
     if message.text.startswith("✅") or message.text.startswith("🔴"): prompt_search(message)
@@ -690,3 +671,4 @@ if __name__ == "__main__":
     while True:
         try: bot.polling(none_stop=True, timeout=60)
         except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
+    
