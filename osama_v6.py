@@ -825,9 +825,9 @@ def process_api_request(message, query_type, apis):
                         records_for_html.append(rec)
                         all_api_data.append(formatted); found_any = True; record_counter += 1
                     elif query_type == "MOBILE" and isinstance(data, dict):
-                    main_records = get_ci(data, "Main_Records", "main_records") or []
-                    parsed_any = False
-                    for record in main_records:
+                        main_records = get_ci(data, "Main_Records", "main_records") or []
+                        parsed_any = False
+                        for record in main_records:
                         if not isinstance(record, dict): continue
                         full_name = get_ci(record, 'name', 'Full Name', 'Name') or 'N/A'
                         father_name = get_ci(record, 'fname', "Father's Name", 'father_name', 'Father') or 'N/A'
