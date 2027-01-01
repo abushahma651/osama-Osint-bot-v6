@@ -824,44 +824,44 @@ def process_api_request(message, query_type, apis):
                                 formatted += f"👤 Member {i}: {name} ({status})\n"
                         records_for_html.append(rec)
                         all_api_data.append(formatted); found_any = True; record_counter += 1
-                    elif query_type == "MOBILE" and isinstance(data, dict):
-                        main_records = get_ci(data, "Main_Records", "main_records") or []
-                        parsed_any = False
-                        for record in main_records:
-                        if not isinstance(record, dict): continue
-                        full_name = get_ci(record, 'name', 'Full Name', 'Name') or 'N/A'
-                        father_name = get_ci(record, 'fname', "Father's Name", 'father_name', 'Father') or 'N/A'
-                        primary_phone = get_ci(record, 'mobile', 'Phone', 'Mobile', 'Mobile 1') or 'N/A'
-                        address = get_ci(record, 'address', 'Adres', 'Address') or 'N/A'
-                        doc_num = get_ci(record, 'id', 'Document Number', 'Passportnumber', 'Aadhaar', 'Document') or 'N/A'
-                        network = get_ci(record, 'circle', 'Network / Region', 'Network', 'Region') or 'N/A'
-                        alt_val = get_ci(record, 'alt', 'Alt Mobile')
-                        email_val = get_ci(record, 'email', 'Email', 'Mail')
-                        rec = {}
-                        rec["Full Name"] = full_name
-                        rec["Father's Name"] = father_name
-                        rec["Phone"] = primary_phone
-                        if alt_val and str(alt_val).upper() not in ['N/A', 'NA', 'NONE', 'NULL', '']:
-                            rec["Alt Mobile"] = alt_val
-                        if email_val and str(email_val).upper() not in ['N/A', 'NA', 'NONE', 'NULL', '']:
-                            rec["Email"] = email_val
-                        rec["Document Number"] = doc_num
-                        rec["Network / Region"] = network
-                        rec["Address"] = address
-                        records_for_html.append(rec)
-                        formatted = f"--- RECORD {record_counter} ---\n"
-                        formatted += f"👤 Full Name: {full_name}\n"
-                        formatted += f"👨 Father's Name: {father_name}\n"
-                        formatted += f"📱 Phone: {primary_phone}\n"
-                        if "Alt Mobile" in rec:
-                            formatted += f"📞 Alt Mobile: {rec['Alt Mobile']}\n"
-                        if "Email" in rec:
-                            formatted += f"📧 Email: {rec['Email']}\n"
-                        formatted += f"🪪 Document Number: {doc_num}\n"
-                        formatted += f"🌐 Network / Region: {network}\n"
-                        formatted += f"🏠 Address: {address}\n"
-                        all_api_data.append(formatted); found_any = True; record_counter += 1
-                        parsed_any = True
+elif query_type == "MOBILE" and isinstance(data, dict):
+    main_records = get_ci(data, "Main_Records", "main_records") or []
+    parsed_any = False
+    for record in main_records:
+        if not isinstance(record, dict): continue
+        full_name = get_ci(record, 'name', 'Full Name', 'Name') or 'N/A'
+        father_name = get_ci(record, 'fname', "Father's Name", 'father_name', 'Father') or 'N/A'
+        primary_phone = get_ci(record, 'mobile', 'Phone', 'Mobile', 'Mobile 1') or 'N/A'
+        address = get_ci(record, 'address', 'Adres', 'Address') or 'N/A'
+        doc_num = get_ci(record, 'id', 'Document Number', 'Passportnumber', 'Aadhaar', 'Document') or 'N/A'
+        network = get_ci(record, 'circle', 'Network / Region', 'Network', 'Region') or 'N/A'
+        alt_val = get_ci(record, 'alt', 'Alt Mobile')
+        email_val = get_ci(record, 'email', 'Email', 'Mail')
+        rec = {}
+        rec["Full Name"] = full_name
+        rec["Father's Name"] = father_name
+        rec["Phone"] = primary_phone
+        if alt_val and str(alt_val).upper() not in ['N/A', 'NA', 'NONE', 'NULL', '']:
+            rec["Alt Mobile"] = alt_val
+        if email_val and str(email_val).upper() not in ['N/A', 'NA', 'NONE', 'NULL', '']:
+            rec["Email"] = email_val
+        rec["Document Number"] = doc_num
+        rec["Network / Region"] = network
+        rec["Address"] = address
+        records_for_html.append(rec)
+        formatted = f"--- RECORD {record_counter} ---\n"
+        formatted += f"👤 Full Name: {full_name}\n"
+        formatted += f"👨 Father's Name: {father_name}\n"
+        formatted += f"📱 Phone: {primary_phone}\n"
+        if "Alt Mobile" in rec:
+            formatted += f"📞 Alt Mobile: {rec['Alt Mobile']}\n"
+        if "Email" in rec:
+            formatted += f"📧 Email: {rec['Email']}\n"
+        formatted += f"🪪 Document Number: {doc_num}\n"
+        formatted += f"🌐 Network / Region: {network}\n"
+        formatted += f"🏠 Address: {address}\n"
+        all_api_data.append(formatted); found_any = True; record_counter += 1
+        parsed_any = True
 
                     if not parsed_any:
                         inner = get_ci(data, "Data", "data") or {}
