@@ -827,9 +827,9 @@ def process_api_request(message, query_type, apis):
                             if ("mobile" in kl or "phone" in kl) and v and str(v) != str(primary_phone) and str(v).upper() not in ['N/A', 'NA', 'NONE', '']:
                                 if str(v) not in alt_mobiles:
                                     alt_mobiles.append(str(v))
-                                    rec["Full Name"] = full_name
-                                    rec["Father's Name"] = father_name
-                                    rec["Phone"] = primary_phone
+                        rec["Full Name"] = full_name
+                        rec["Father's Name"] = father_name
+                        rec["Phone"] = primary_phone
                         if alt_mobiles:
                             rec["Alt Mobiles"] = ", ".join(alt_mobiles)
                         rec["Document Number"] = doc_num
@@ -967,3 +967,4 @@ if __name__ == "__main__":
     while True:
         try: bot.polling(none_stop=True, timeout=60)
         except Exception as e: print(f"Poll error: {e}"); time.sleep(5)
+            
