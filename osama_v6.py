@@ -64,7 +64,7 @@ ALLOWED_USERS = [
 
 ADMIN_IDS = [YOUR_CHAT_ID, CO_OWNER_ID]
 
-MOBILE_APIS = [{"name": "RECORD 1", "url": "https://dark-info.site/test/api.php?key=Dark-info%3F008&num={}"}]
+MOBILE_APIS = [{"name": "RECORD 1", "url": "https://paid.originalapis.workers.dev/number?key=d4x&num={}"}]
 AADHAAR_APIS = [{"name": "RECORD 1", "url": "https://altaf-api-maker.base44.app/functions/lookup?tool=aadhar&key=Paid-hai&q={}"}]
 FAMILY_APIS = [{"name": "RECORD 1", "url": "https://altaf-api-maker.base44.app/functions/lookup?tool=familyinfo&key=Paid-hai&q={}"}]
 VEHICLE_INFO_APIS = [{"name": "RECORD 1", "url": "https://altaf-api-maker.base44.app/functions/lookup?tool=veh-2-info&key=Paid-hai&q={}"}]
