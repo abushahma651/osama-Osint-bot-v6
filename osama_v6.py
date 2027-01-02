@@ -695,7 +695,7 @@ def process_api_request(message, query_type, apis):
         if not API_STATUS.get(query_type, True): break
         try:
             final_url_query = formatted_query if query_type == "MOBILE" else query
-            if query_type == "MOBILE" and str(final_url_query).startswith("91"): final_url_query = "+" + str(final_url_query)
+            final_url_query = str(final_url_query).replace("+", "")
             url = api["url"].format(final_url_query)
             headers = {
                 'User-Agent': 'Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
