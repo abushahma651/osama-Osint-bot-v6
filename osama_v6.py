@@ -360,7 +360,7 @@ details.record summary .rec-count {{ font-size:12px; color:#9dc0e2; font-weight:
     with open(fname, "w", encoding="utf-8") as f:
         f.write(html)
     return fname
-@bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and is_admin(message.from_user.id))
+    @bot.message_handler(func=lambda message: message.text == "👑 ADMIN PANEL" and is_admin(message.from_user.id))
 def show_admin_panel(message):
     bot.reply_to(message, f"<pre>👑 {OWNER_NAME.upper()} CONTROL PANEL\n{LINE}\nSelect an action below:</pre>", parse_mode='HTML', reply_markup=admin_panel_menu())
 
@@ -616,7 +616,9 @@ def process_api_request(message, query_type, apis):
     PER_USER_LAST_SEARCH[user_id] = time.time()
 
     if query_type == "MOBILE":
-        clean_num = query.replace("+91", "").replace(" ", "")
+        clean_num = query.replace("+91", "").replace("+", "").replace(" ", "").strip()
+        if len(clean_num) == 12 and clean_num.startswith("91"):
+            clean_num = clean_num[2:]
         if clean_num in HONEYPOT_NUMBERS:
             if not FAKE_BYPASS["active"] or not is_admin(user_id):
                 ACTIVE_STATES[user_id] = None
@@ -669,8 +671,9 @@ def process_api_request(message, query_type, apis):
 
     formatted_query = query
     if query_type == "MOBILE":
-        formatted_query = query.replace("+91", "").replace(" ", "")
-        if len(formatted_query) == 10: formatted_query = "91" + formatted_query
+        formatted_query = query.replace("+91", "").replace("+", "").replace(" ", "").strip()
+        if len(formatted_query) == 12 and formatted_query.startswith("91"):
+            formatted_query = formatted_query[2:]
     msg = bot.send_message(message.chat.id, f"<pre>⚡ SEARCHING {query_type}:\n{LINE}\nTARGET: {query}\n<code>[■□□□□□□□□□] INITIALIZING...</code></pre>", parse_mode='HTML')
     threading.Thread(target=animate_progress, args=(message.chat.id, msg.message_id, query_type, query), daemon=True).start()
     display_query = query
@@ -695,14 +698,11 @@ def process_api_request(message, query_type, apis):
         if not API_STATUS.get(query_type, True): break
         try:
             final_url_query = formatted_query if query_type == "MOBILE" else query
-            final_url_query = str(final_url_query).replace("+", "")
             url = api["url"].format(final_url_query)
             headers = {
                 'User-Agent': 'Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
                 'Accept': 'application/json, text/plain, */*',
-                'Accept-Language': 'en-US,en;q=0.9',
-                'Referer': 'https://dark-info.site/',
-                'Origin': 'https://dark-info.site'
+                'Accept-Language': 'en-US,en;q=0.9'
             }
             res = None
             for attempt in range(3):
@@ -720,6 +720,7 @@ def process_api_request(message, query_type, apis):
                     continue
 
             if res is None:
+                print(f"API FAILED (None): {url}")
                 AUTO_DISABLE_TRACK[query_type] = AUTO_DISABLE_TRACK.get(query_type, 0) + 1
                 if AUTO_DISABLE_TRACK[query_type] >= 3:
                     auto_disable_api(query_type, "Service Temporarily Unavailable")
@@ -730,6 +731,7 @@ def process_api_request(message, query_type, apis):
                 rate_limit_hit = True
                 break
             elif res.status_code != 200:
+                print(f"API STATUS {res.status_code} | URL: {url} | RESP: {res.text[:200]}")
                 AUTO_DISABLE_TRACK[query_type] = AUTO_DISABLE_TRACK.get(query_type, 0) + 1
                 if AUTO_DISABLE_TRACK[query_type] >= 3:
                     auto_disable_api(query_type, "Service Temporarily Unavailable")
@@ -738,6 +740,7 @@ def process_api_request(message, query_type, apis):
 
             try: data = res.json()
             except Exception: data = res.text
+            print(f"API OK: {url} | DATA: {str(data)[:300]}")
             if isinstance(data, dict) or isinstance(data, list):
                 response_str = str(data).lower()
                 if any(x in response_str for x in ["limit reached", "maximum limit", "exceeded", "quota", "max limit", "today request limit"]):
@@ -828,7 +831,7 @@ def process_api_request(message, query_type, apis):
                     main_records = get_ci(data, "Main_Records", "main_records") or []
                     parsed_any = False
                     for record in main_records:
-                        if not isinstance(record, dict): continue
+                         if not isinstance(record, dict): continue
                         full_name = get_ci(record, 'name', 'Full Name', 'Name') or 'N/A'
                         father_name = get_ci(record, 'fname', "Father's Name", 'father_name', 'Father') or 'N/A'
                         primary_phone = get_ci(record, 'mobile', 'Phone', 'Mobile', 'Mobile 1') or 'N/A'
@@ -939,7 +942,8 @@ def process_api_request(message, query_type, apis):
                     all_api_data.append(f"--- RECORD {record_counter} ---\n{str(data)[:2000]}")
                     records_for_html.append({"Raw Data": str(data)[:2000]})
                     found_any = True; record_counter += 1
-        except Exception:
+        except Exception as e:
+            print(f"API EXCEPTION: {e}")
             AUTO_DISABLE_TRACK[query_type] = AUTO_DISABLE_TRACK.get(query_type, 0) + 1
             if AUTO_DISABLE_TRACK[query_type] >= 3:
                 auto_disable_api(query_type, "Service Temporarily Unavailable")
